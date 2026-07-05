@@ -1,0 +1,171 @@
+<section class="docker-page">
+  <div class="page-heading">
+    <title-label
+      title="镜像管理"
+      description="按主机查看镜像快照，同步镜像列表，并创建镜像拉取任务。"
+    />
+    <div class="page-actions">
+      <button nz-button type="button" (click)="getData()">
+        <i nz-icon nzType="reload"></i>
+        刷新
+      </button>
+      <button
+        nz-button
+        type="button"
+        [disabled]="!q.hostGuid"
+        [nzLoading]="taskLoading"
+        (click)="sync()"
+      >
+        <i nz-icon nzType="sync"></i>
+        同步镜像
+      </button>
+      <button
+        nz-button
+        nzType="primary"
+        type="button"
+        [disabled]="!q.hostGuid"
+        (click)="openPull()"
+      >
+        <i nz-icon nzType="cloud-download"></i>
+        拉取镜像
+      </button>
+    </div>
+  </div>
+
+  <nz-card class="docker-card" [nzBordered]="false">
+    <form class="filter-form">
+      <se-container [col]="3" labelWidth="88" size="compact">
+        <se label="主机">
+          <nz-select
+            name="hostGuid"
+            [(ngModel)]="q.hostGuid"
+            [nzLoading]="hostLoading"
+            nzPlaceHolder="请选择主机"
+            (ngModelChange)="hostChange()"
+          >
+            @for (item of hosts; track item.guid) {
+              <nz-option
+                [nzValue]="item.guid"
+                [nzLabel]="item.name + ' · ' + (item.address || item.guid)"
+              />
+            }
+          </nz-select>
+        </se>
+        <se label="关键字">
+          <input
+            nz-input
+            name="keyword"
+            [(ngModel)]="q.keyword"
+            placeholder="搜索镜像 ID、标签或 digest"
+            (keydown.enter)="search()"
+          />
+        </se>
+        <se label="操作">
+          <button nz-button nzType="primary" type="button" (click)="search()">查询</button>
+          <button nz-button type="button" (click)="resetQuery()">重置</button>
+        </se>
+      </se-container>
+    </form>
+  </nz-card>
+
+  <nz-card class="docker-card" [nzBordered]="false">
+    <st
+      [data]="data"
+      [columns]="columns"
+      [loading]="loading"
+      [pi]="q.page"
+      [ps]="q.size"
+      [total]="total"
+      [page]="{ front: false, showSize: true, pageSizes: [10, 20, 50], showQuickJumper: true }"
+      (change)="tableChange($event)"
+    >
+      <ng-template st-row="nameRender" let-item>
+        <div class="row-title">{{ imageName(item) }}</div>
+        <div class="row-sub">
+          {{ parseTextArray(item.repoTags).slice(1, 3).join(' / ') || '无额外标签' }}
+        </div>
+      </ng-template>
+      <ng-template st-row="idRender" let-item>
+        <span class="mono">{{ shortId(item.imageId) }}</span>
+      </ng-template>
+      <ng-template st-row="sizeRender" let-item>
+        {{ formatBytes(item.size) }}
+      </ng-template>
+      <ng-template st-row="createdRender" let-item>
+        {{ formatTime(item.createdAt) }}
+      </ng-template>
+      <ng-template st-row="syncedRender" let-item>
+        {{ formatTime(item.syncedAt) }}
+      </ng-template>
+      <ng-template st-row="actionsRender" let-item>
+        <button nz-button nzType="link" type="button" (click)="openDetail(item)">详情</button>
+      </ng-template>
+    </st>
+  </nz-card>
+</section>
+
+<nz-modal
+  [(nzVisible)]="pullVisible"
+  nzTitle="拉取镜像"
+  [nzFooter]="pullFooter"
+  (nzOnCancel)="closePull()"
+>
+  <ng-container *nzModalContent>
+    <form [formGroup]="pullForm" class="pull-form" (ngSubmit)="pull()">
+      <se-container col="1" nzLayout="vertical">
+        <se label="镜像名称" required error="请输入镜像名称">
+          <input
+            nz-input
+            formControlName="image"
+            placeholder="例如 nginx:1.27 或 registry.example.com/app:latest"
+          />
+        </se>
+        <se label="平台">
+          <input nz-input formControlName="platform" placeholder="例如 linux/amd64，可留空" />
+        </se>
+        <se label="仓库凭据">
+          <nz-select
+            formControlName="registryCredentialGuid"
+            [nzLoading]="credentialLoading"
+            nzPlaceHolder="无需凭据或选择已配置凭据"
+          >
+            <nz-option nzValue="" nzLabel="无需凭据" />
+            @for (item of credentials; track item.guid) {
+              <nz-option [nzValue]="item.guid" [nzLabel]="item.name + ' · ' + item.registry" />
+            }
+          </nz-select>
+        </se>
+      </se-container>
+    </form>
+  </ng-container>
+  <ng-template #pullFooter>
+    <button nz-button type="button" (click)="closePull()">取消</button>
+    <button nz-button nzType="primary" type="button" [nzLoading]="pullSaving" (click)="pull()">
+      创建任务
+    </button>
+  </ng-template>
+</nz-modal>
+
+<nz-modal
+  [(nzVisible)]="detailVisible"
+  nzTitle="镜像详情"
+  [nzFooter]="null"
+  (nzOnCancel)="closeDetail()"
+>
+  <ng-container *nzModalContent>
+    @if (detailImage; as item) {
+      <sv-container col="1" labelWidth="120">
+        <sv label="镜像">{{ imageName(item) }}</sv>
+        <sv label="镜像 ID"
+          ><span class="mono">{{ item.imageId }}</span></sv
+        >
+        <sv label="标签">{{ parseTextArray(item.repoTags).join(' / ') || '-' }}</sv>
+        <sv label="Digest">{{ parseTextArray(item.repoDigests).join(' / ') || '-' }}</sv>
+        <sv label="大小">{{ formatBytes(item.size) }}</sv>
+        <sv label="关联容器">{{ item.containers ?? 0 }}</sv>
+        <sv label="创建时间">{{ formatTime(item.createdAt) }}</sv>
+        <sv label="同步时间">{{ formatTime(item.syncedAt) }}</sv>
+      </sv-container>
+    }
+  </ng-container>
+</nz-modal>

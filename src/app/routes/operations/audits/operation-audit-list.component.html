@@ -1,0 +1,181 @@
+<section class="audit-page">
+  <div class="page-heading">
+    <title-label
+      title="审计日志"
+      description="查看远程操作的审批关联、请求载荷、执行结果和错误信息。"
+    />
+    <div class="page-actions">
+      <button nz-button type="button" (click)="getData()">
+        <i nz-icon nzType="reload"></i>
+        刷新
+      </button>
+    </div>
+  </div>
+
+  <nz-card class="audit-card" [nzBordered]="false">
+    <form class="filter-form">
+      <se-container [col]="4" labelWidth="88" size="compact">
+        <se label="关键字">
+          <input
+            nz-input
+            name="keyword"
+            [(ngModel)]="q.keyword"
+            placeholder="搜索动作、资源或错误信息"
+            (keydown.enter)="search()"
+          />
+        </se>
+        <se label="主机">
+          <nz-select
+            name="hostGuid"
+            [(ngModel)]="q.hostGuid"
+            [nzLoading]="hostLoading"
+            nzAllowClear
+          >
+            <nz-option nzValue="" nzLabel="全部" />
+            @for (item of hosts; track item.guid) {
+              <nz-option
+                [nzValue]="item.guid"
+                [nzLabel]="item.name + ' · ' + (item.address || item.guid)"
+              />
+            }
+          </nz-select>
+        </se>
+        <se label="状态">
+          <nz-select name="status" [(ngModel)]="q.status">
+            @for (item of statusOptions; track item.value) {
+              <nz-option [nzValue]="item.value" [nzLabel]="item.label" />
+            }
+          </nz-select>
+        </se>
+        <se label="动作">
+          <nz-select name="action" [(ngModel)]="q.action" nzAllowClear>
+            <nz-option nzValue="" nzLabel="全部" />
+            @for (item of actionOptions; track item.value) {
+              <nz-option [nzValue]="item.value" [nzLabel]="item.label" />
+            }
+          </nz-select>
+        </se>
+        <se label="资源">
+          <nz-select name="resourceType" [(ngModel)]="q.resourceType">
+            @for (item of resourceTypeOptions; track item.value) {
+              <nz-option [nzValue]="item.value" [nzLabel]="item.label" />
+            }
+          </nz-select>
+        </se>
+        <se label="操作">
+          <button nz-button nzType="primary" type="button" (click)="search()">查询</button>
+          <button nz-button type="button" (click)="resetQuery()">重置</button>
+        </se>
+      </se-container>
+    </form>
+  </nz-card>
+
+  <nz-card class="audit-card" [nzBordered]="false">
+    <st
+      [data]="data"
+      [columns]="columns"
+      [loading]="loading"
+      [pi]="q.page"
+      [ps]="q.size"
+      [total]="total"
+      [page]="{ front: false, showSize: true, pageSizes: [10, 20, 50], showQuickJumper: true }"
+      (change)="tableChange($event)"
+    >
+      <ng-template st-row="taskRender" let-item>
+        <div class="row-title mono">{{ item.taskGuid }}</div>
+        <div class="row-sub">审批：{{ short(item.approvalGuid) }}</div>
+      </ng-template>
+      <ng-template st-row="actionRender" let-item>
+        <div class="row-title">{{ actionText(item.action) }}</div>
+        <div class="row-sub mono">{{ item.action }}</div>
+      </ng-template>
+      <ng-template st-row="resourceRender" let-item>
+        <div class="row-title">{{ resourceText(item.resourceType) }}</div>
+        <div class="row-sub mono">{{ item.resourceGuid || '-' }}</div>
+      </ng-template>
+      <ng-template st-row="statusRender" let-item>
+        <span [class]="'status-chip ' + statusClass(item.status)">
+          {{ statusText(item.status) }}
+        </span>
+      </ng-template>
+      <ng-template st-row="hostRender" let-item>
+        <div>{{ hostText(item.hostGuid) }}</div>
+        <div class="row-sub mono">Agent：{{ short(item.agentGuid) }}</div>
+      </ng-template>
+      <ng-template st-row="operatorRender" let-item>
+        {{ item.operator || '-' }}
+      </ng-template>
+      <ng-template st-row="clientRender" let-item>
+        <span class="mono">{{ item.clientIp || '-' }}</span>
+      </ng-template>
+      <ng-template st-row="startedRender" let-item>
+        <div>{{ formatTime(item.startedAt || item.createTime) }}</div>
+        <div class="row-sub">耗时：{{ duration(item) }}</div>
+      </ng-template>
+      <ng-template st-row="errorRender" let-item>
+        <span class="muted">{{ item.errorMessage || '-' }}</span>
+      </ng-template>
+      <ng-template st-row="actionsRender" let-item>
+        <div class="action-col">
+          <button nz-button nzType="link" type="button" (click)="openDetail(item)">详情</button>
+          <button nz-button nzType="link" type="button" (click)="openTask(item)">任务</button>
+        </div>
+      </ng-template>
+    </st>
+  </nz-card>
+</section>
+
+<nz-modal
+  [(nzVisible)]="detailVisible"
+  nzTitle="审计详情"
+  [nzFooter]="null"
+  [nzWidth]="980"
+  (nzOnCancel)="closeDetail()"
+>
+  <ng-container *nzModalContent>
+    @if (detail; as item) {
+      <nz-spin [nzSpinning]="detailLoading">
+        <sv-container col="2" labelWidth="120">
+          <sv label="任务 GUID">
+            <button nz-button nzType="link" type="button" (click)="openTask(item)">
+              {{ item.taskGuid }}
+            </button>
+          </sv>
+          <sv label="状态">
+            <span [class]="'status-chip ' + statusClass(item.status)">
+              {{ statusText(item.status) }}
+            </span>
+          </sv>
+          <sv label="动作">{{ actionText(item.action) }}</sv>
+          <sv label="主机">{{ hostText(item.hostGuid) }}</sv>
+          <sv label="Agent GUID"
+            ><span class="mono">{{ item.agentGuid || '-' }}</span></sv
+          >
+          <sv label="审批 GUID"
+            ><span class="mono">{{ item.approvalGuid || '-' }}</span></sv
+          >
+          <sv label="资源类型">{{ resourceText(item.resourceType) }}</sv>
+          <sv label="资源 GUID"
+            ><span class="mono">{{ item.resourceGuid || '-' }}</span></sv
+          >
+          <sv label="操作人">{{ item.operator || '-' }}</sv>
+          <sv label="客户端 IP">{{ item.clientIp || '-' }}</sv>
+          <sv label="开始时间">{{ formatTime(item.startedAt) }}</sv>
+          <sv label="结束时间">{{ formatTime(item.finishedAt) }}</sv>
+          <sv label="耗时">{{ duration(item) }}</sv>
+          <sv label="错误信息" col="1">{{ item.errorMessage || '-' }}</sv>
+        </sv-container>
+        <div class="json-grid">
+          <div>
+            <h3>请求载荷</h3>
+            <pre class="json-block">{{ jsonText(item.requestPayload) }}</pre>
+          </div>
+          <div>
+            <h3>执行结果</h3>
+            <pre class="json-block">{{ jsonText(item.result) }}</pre>
+          </div>
+        </div>
+      </nz-spin>
+    }
+  </ng-container>
+</nz-modal>

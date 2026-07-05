@@ -1,0 +1,145 @@
+<section class="operation-page">
+  <div class="page-heading">
+    <title-label
+      title="审批策略"
+      description="配置高风险操作是否需要审批，可按主机和资源类型收敛范围。"
+    />
+    <div class="page-actions">
+      <button nz-button type="button" (click)="getData()">
+        <i nz-icon nzType="reload"></i>
+        刷新
+      </button>
+      <button nz-button nzType="primary" type="button" (click)="openCreate()">
+        <i nz-icon nzType="plus"></i>
+        新建策略
+      </button>
+    </div>
+  </div>
+
+  <nz-card class="operation-card" [nzBordered]="false">
+    <form class="filter-form">
+      <se-container [col]="3" labelWidth="88" size="compact">
+        <se label="关键字">
+          <input
+            nz-input
+            name="keyword"
+            [(ngModel)]="q.keyword"
+            placeholder="搜索策略名称、动作或描述"
+            (keydown.enter)="search()"
+          />
+        </se>
+        <se label="操作">
+          <button nz-button nzType="primary" type="button" (click)="search()">查询</button>
+          <button nz-button type="button" (click)="resetQuery()">重置</button>
+        </se>
+      </se-container>
+    </form>
+  </nz-card>
+
+  <nz-card class="operation-card" [nzBordered]="false">
+    <st
+      [data]="data"
+      [columns]="columns"
+      [loading]="loading"
+      [pi]="q.page"
+      [ps]="q.size"
+      [total]="total"
+      [page]="{ front: false, showSize: true, pageSizes: [10, 20, 50], showQuickJumper: true }"
+      (change)="tableChange($event)"
+    >
+      <ng-template st-row="nameRender" let-item>
+        <div class="row-title">{{ item.name }}</div>
+        <div class="row-sub">{{ item.description || '-' }}</div>
+      </ng-template>
+      <ng-template st-row="actionRender" let-item>
+        <div class="row-title">{{ actionText(item.action) }}</div>
+        <div class="row-sub mono">{{ item.action }}</div>
+      </ng-template>
+      <ng-template st-row="hostRender" let-item>
+        {{ hostText(item.hostGuid) }}
+      </ng-template>
+      <ng-template st-row="resourceRender" let-item>
+        {{ resourceText(item.resourceType) }}
+      </ng-template>
+      <ng-template st-row="approvalRender" let-item>
+        <span class="status-chip" [class.status-disabled]="!item.approvalRequired">
+          {{ item.approvalRequired ? '需要' : '不需要' }}
+        </span>
+      </ng-template>
+      <ng-template st-row="enabledRender" let-item>
+        <span class="status-chip" [class.status-disabled]="!item.enabled">
+          {{ item.enabled ? '启用' : '停用' }}
+        </span>
+      </ng-template>
+      <ng-template st-row="timeRender" let-item>
+        {{ formatTime(item.updateTime || item.createTime) }}
+      </ng-template>
+      <ng-template st-row="actionsRender" let-item>
+        <div class="action-col">
+          <button nz-button nzType="link" type="button" (click)="openEdit(item)">编辑</button>
+          <button nz-button nzType="link" nzDanger type="button" (click)="remove(item)">
+            删除
+          </button>
+        </div>
+      </ng-template>
+    </st>
+  </nz-card>
+</section>
+
+<nz-modal
+  [(nzVisible)]="editorVisible"
+  [nzTitle]="editorTitle"
+  [nzFooter]="editorFooter"
+  [nzWidth]="760"
+  (nzOnCancel)="closeEditor()"
+>
+  <ng-container *nzModalContent>
+    <form [formGroup]="form" class="operation-form" (ngSubmit)="save()">
+      <se-container col="2" labelWidth="110">
+        <se label="策略名称" required error="请输入策略名称">
+          <input nz-input formControlName="name" />
+        </se>
+        <se label="主机">
+          <nz-select formControlName="hostGuid" [nzLoading]="hostLoading" nzPlaceHolder="全局策略">
+            <nz-option nzValue="" nzLabel="全局策略" />
+            @for (item of hosts; track item.guid) {
+              <nz-option
+                [nzValue]="item.guid"
+                [nzLabel]="item.name + ' · ' + (item.address || item.guid)"
+              />
+            }
+          </nz-select>
+        </se>
+        <se label="动作" required error="请选择动作">
+          <nz-select formControlName="action" nzPlaceHolder="请选择动作">
+            @for (item of actionOptions; track item.value) {
+              <nz-option [nzValue]="item.value" [nzLabel]="item.label" />
+            }
+          </nz-select>
+        </se>
+        <se label="资源类型">
+          <nz-select formControlName="resourceType">
+            @for (item of resourceTypeOptions; track item.value) {
+              <nz-option [nzValue]="item.value" [nzLabel]="item.label" />
+            }
+          </nz-select>
+        </se>
+        <se label="需要审批">
+          <nz-switch formControlName="approvalRequired" />
+        </se>
+        <se label="启用">
+          <nz-switch formControlName="enabled" />
+        </se>
+        <se label="描述" col="1">
+          <textarea nz-input rows="3" formControlName="description"></textarea>
+        </se>
+      </se-container>
+    </form>
+  </ng-container>
+  <ng-template #editorFooter>
+    <button nz-button type="button" (click)="closeEditor()">取消</button>
+    <button nz-button nzType="primary" type="button" [nzLoading]="saving" (click)="save()">
+      保存
+    </button>
+  </ng-template>
+</nz-modal>

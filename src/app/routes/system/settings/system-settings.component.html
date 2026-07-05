@@ -1,0 +1,112 @@
+<section class="settings-page">
+  <div class="page-heading">
+    <title-label title="系统设置" description="维护 Docker Gateway 的基础运行参数和默认配置。" />
+    <div class="page-actions">
+      <button nz-button type="button" (click)="resetDefault()">恢复默认</button>
+      <button nz-button nzType="primary" [nzLoading]="saving" (click)="save()">
+        <i nz-icon nzType="save"></i>
+        保存
+      </button>
+    </div>
+  </div>
+
+  <nz-spin [nzSpinning]="loading">
+    <form [formGroup]="form" class="settings-form" (ngSubmit)="save()">
+      <section class="settings-block">
+        <div class="block-heading">
+          <div class="block-icon">
+            <i nz-icon nzType="api"></i>
+          </div>
+          <div>
+            <h2>MQTT 服务</h2>
+            <span>配置内置 Broker 的启停状态和 Agent 接入端口。</span>
+          </div>
+        </div>
+        <div class="block-intro">
+          MQTT 服务用于接收 Agent 心跳和运行状态上报数据。保存后后台会自动重载 MQTT
+          服务；端口变更后，需要同步调整 Agent 侧连接地址、安全组和防火墙配置。
+        </div>
+        <se-container [col]="2" labelWidth="132" size="compact">
+          <se label="启用 MQTT">
+            <div class="control-stack">
+              <nz-switch formControlName="mqttEnable" />
+              <span>关闭后系统不再接收新的 Agent MQTT 上报，已有主机和任务数据不会被删除。</span>
+            </div>
+          </se>
+          <se label="监听端口" required error="请输入 1-65535 的端口">
+            <div class="control-stack">
+              <nz-input-number
+                formControlName="mqttPort"
+                [nzMin]="1"
+                [nzMax]="65535"
+                [nzPrecision]="0"
+              />
+              <span>默认 1883，请确保服务器安全组、防火墙和 Agent 连接配置保持一致。</span>
+            </div>
+          </se>
+        </se-container>
+      </section>
+
+      <section class="settings-block">
+        <div class="block-heading">
+          <div class="block-icon warning">
+            <i nz-icon nzType="clock-circle"></i>
+          </div>
+          <div>
+            <h2>Agent 状态</h2>
+            <span>配置 Agent 心跳有效期，定时检测会据此更新在线状态。</span>
+          </div>
+        </div>
+        <div class="block-intro">
+          Agent 心跳会携带版本、Docker 版本和运行平台。系统定时扫描最近心跳时间，超过阈值的 Agent
+          会被标记为离线，用于工作台统计和运行监控告警。
+        </div>
+        <se-container [col]="2" labelWidth="132" size="compact">
+          <se label="心跳超时分钟" required error="请输入大于 0 的分钟数">
+            <div class="control-stack">
+              <nz-input-number
+                formControlName="heartbeatTimeoutMinutes"
+                [nzMin]="1"
+                [nzPrecision]="0"
+              />
+              <span>数值越小，离线判定越敏感；默认 10 分钟，适合分钟级 Agent 心跳。</span>
+            </div>
+          </se>
+        </se-container>
+      </section>
+
+      <section class="settings-block">
+        <div class="block-heading">
+          <div class="block-icon success">
+            <i nz-icon nzType="export"></i>
+          </div>
+          <div>
+            <h2>部署输出</h2>
+            <span>配置部署任务检查周期和文件输出目录。</span>
+          </div>
+        </div>
+        <div class="block-intro">
+          系统会按计划检查远程部署任务和配置版本，对启用的部署配置执行校验、发布或回滚，并将结果写入输出目录。
+        </div>
+        <se-container [col]="2" labelWidth="132" size="compact">
+          <se label="任务检查周期" required error="请输入 Cron 表达式">
+            <div class="control-stack">
+              <input nz-input formControlName="taskPollCron" placeholder="例如 0 5 * * * *" />
+              <span>默认 0 5 * * * *，表示每小时第 5 分钟执行一次部署任务检查。</span>
+            </div>
+          </se>
+          <se label="产物输出目录" required error="请输入输出目录">
+            <div class="control-stack">
+              <input
+                nz-input
+                formControlName="artifactOutputDir"
+                placeholder="例如 exports/nav-docker"
+              />
+              <span>相对路径会写入后端运行目录；生产环境建议挂载到持久化磁盘。</span>
+            </div>
+          </se>
+        </se-container>
+      </section>
+    </form>
+  </nz-spin>
+</section>

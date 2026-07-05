@@ -1,0 +1,211 @@
+<section class="host-page">
+  <div class="page-heading">
+    <title-label
+      title="主机管理"
+      description="维护远程 Docker 主机，生成 Agent Token，并跟踪主机在线状态。"
+    />
+    <div class="page-actions">
+      <button nz-button type="button" (click)="getData()">
+        <i nz-icon nzType="reload"></i>
+        刷新
+      </button>
+      <button nz-button nzType="primary" type="button" (click)="openCreate()">
+        <i nz-icon nzType="plus"></i>
+        新建主机
+      </button>
+    </div>
+  </div>
+
+  <nz-card class="host-card" [nzBordered]="false">
+    <form class="filter-form">
+      <se-container [col]="3" labelWidth="88" size="compact">
+        <se label="关键字">
+          <input
+            nz-input
+            name="keyword"
+            [(ngModel)]="q.keyword"
+            placeholder="搜索主机名称、地址或备注"
+            (keydown.enter)="search()"
+          />
+        </se>
+        <se label="状态">
+          <nz-select name="status" [(ngModel)]="q.status" nzPlaceHolder="全部状态">
+            <nz-option nzValue="" nzLabel="全部状态" />
+            @for (item of statusOptions; track item.value) {
+              <nz-option [nzValue]="item.value" [nzLabel]="item.label" />
+            }
+          </nz-select>
+        </se>
+        <se label="操作">
+          <button nz-button nzType="primary" type="button" (click)="search()">
+            <i nz-icon nzType="search"></i>
+            查询
+          </button>
+          <button nz-button type="button" (click)="resetQuery()">重置</button>
+        </se>
+      </se-container>
+    </form>
+  </nz-card>
+
+  <nz-card class="host-card" [nzBordered]="false">
+    <st
+      [data]="data"
+      [columns]="columns"
+      [loading]="loading"
+      [pi]="q.page"
+      [ps]="q.size"
+      [total]="total"
+      [page]="{ front: false, showSize: true, pageSizes: [10, 20, 50], showQuickJumper: true }"
+      (change)="tableChange($event)"
+    >
+      <ng-template st-row="nameRender" let-item>
+        <div class="row-title">{{ item.name }}</div>
+        <div class="row-sub mono">{{ item.guid }}</div>
+      </ng-template>
+
+      <ng-template st-row="addressRender" let-item>
+        <span class="mono">{{ item.address || '-' }}</span>
+      </ng-template>
+
+      <ng-template st-row="statusRender" let-item>
+        <span
+          class="status-chip"
+          [class.status-online]="item.status === 'online'"
+          [class.status-disabled]="item.status === 'disabled'"
+        >
+          {{ statusText(item.status) }}
+        </span>
+      </ng-template>
+
+      <ng-template st-row="heartbeatRender" let-item>
+        {{ formatTime(item.lastHeartbeatAt) }}
+      </ng-template>
+
+      <ng-template st-row="descriptionRender" let-item>
+        <span class="muted">{{ item.description || '-' }}</span>
+      </ng-template>
+
+      <ng-template st-row="actionsRender" let-item>
+        <div class="action-col">
+          <button nz-button nzType="link" type="button" (click)="openDetail(item)">详情</button>
+          <button nz-button nzType="link" type="button" (click)="openEdit(item)">编辑</button>
+          <button
+            nz-button
+            nzType="link"
+            type="button"
+            [nzLoading]="tokenLoadingGuid === item.guid"
+            (click)="generateToken(item)"
+          >
+            Token
+          </button>
+          <button nz-button nzType="link" nzDanger type="button" (click)="remove(item)">
+            删除
+          </button>
+        </div>
+      </ng-template>
+    </st>
+  </nz-card>
+</section>
+
+<nz-modal
+  [(nzVisible)]="editorVisible"
+  [nzTitle]="editorTitle"
+  [nzFooter]="editorFooter"
+  (nzOnCancel)="closeEditor()"
+>
+  <ng-container *nzModalContent>
+    <form [formGroup]="form" class="host-form" (ngSubmit)="save()">
+      <se-container col="1" nzLayout="vertical">
+        <se label="主机名称" required error="请输入主机名称">
+          <input nz-input formControlName="name" placeholder="例如 prod-node-01" />
+        </se>
+        <se label="主机地址">
+          <input
+            nz-input
+            formControlName="address"
+            placeholder="例如 10.0.0.12 或 node.example.com"
+          />
+        </se>
+        <se label="主机状态" required>
+          <nz-select formControlName="status">
+            @for (item of statusOptions; track item.value) {
+              <nz-option [nzValue]="item.value" [nzLabel]="item.label" />
+            }
+          </nz-select>
+        </se>
+        <se label="备注">
+          <textarea
+            nz-input
+            formControlName="description"
+            rows="3"
+            placeholder="记录机房、用途、负责人或部署说明"
+          ></textarea>
+        </se>
+      </se-container>
+    </form>
+  </ng-container>
+  <ng-template #editorFooter>
+    <button nz-button type="button" (click)="closeEditor()">取消</button>
+    <button nz-button nzType="primary" type="button" [nzLoading]="saving" (click)="save()">
+      保存
+    </button>
+  </ng-template>
+</nz-modal>
+
+<nz-modal
+  [(nzVisible)]="detailVisible"
+  nzTitle="主机详情"
+  [nzFooter]="null"
+  (nzOnCancel)="closeDetail()"
+>
+  <ng-container *nzModalContent>
+    @if (detailHost; as item) {
+      <sv-container col="1" labelWidth="120">
+        <sv label="主机名称">{{ item.name }}</sv>
+        <sv label="主机地址">{{ item.address || '-' }}</sv>
+        <sv label="状态">{{ statusText(item.status) }}</sv>
+        <sv label="最后心跳">{{ formatTime(item.lastHeartbeatAt) }}</sv>
+        <sv label="创建时间">{{ formatTime(item.createTime) }}</sv>
+        <sv label="更新时间">{{ formatTime(item.updateTime) }}</sv>
+        <sv label="主机 GUID">
+          <span class="mono">{{ item.guid }}</span>
+        </sv>
+        <sv label="备注">{{ item.description || '-' }}</sv>
+      </sv-container>
+    }
+  </ng-container>
+</nz-modal>
+
+<nz-modal
+  [(nzVisible)]="tokenVisible"
+  nzTitle="Agent Token"
+  [nzFooter]="tokenFooter"
+  (nzOnCancel)="closeToken()"
+>
+  <ng-container *nzModalContent>
+    @if (tokenResult; as item) {
+      <nz-alert
+        nzType="warning"
+        nzShowIcon
+        nzMessage="Token 只在本次生成后展示，请立即保存到安全位置。"
+      />
+      <div class="token-block">
+        <label>Agent GUID</label>
+        <textarea nz-input readonly rows="2" [ngModel]="item.agentGuid"></textarea>
+      </div>
+      <div class="token-block">
+        <label>Token</label>
+        <textarea nz-input readonly rows="3" [ngModel]="item.token"></textarea>
+      </div>
+      <div class="token-block">
+        <label>Agent 启动命令</label>
+        <textarea nz-input readonly rows="4" [ngModel]="agentCommand"></textarea>
+      </div>
+    }
+  </ng-container>
+  <ng-template #tokenFooter>
+    <button nz-button type="button" (click)="copy(tokenResult?.token || '')">复制 Token</button>
+    <button nz-button type="button" (click)="copy(agentCommand)">复制启动命令</button>
+    <button nz-button nzType="primary" type="button" (click)="closeToken()">完成</button>
+  </ng-template>
+</nz-modal>

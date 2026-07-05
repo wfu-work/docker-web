@@ -1,0 +1,135 @@
+:host {
+  display: block;
+}
+
+.deploy-page {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+.page-heading,
+.page-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+}
+
+.page-heading {
+  justify-content: space-between;
+}
+
+.page-actions,
+.action-col {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.deploy-card {
+  min-width: 0;
+  border: 1px solid rgb(var(--nm-primary-rgb) / 10%);
+  border-radius: 8px;
+}
+
+.filter-form,
+.deploy-form {
+  margin: 0;
+}
+
+.row-title {
+  overflow: hidden;
+  font-weight: 800;
+  color: #1f2a3d;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row-sub,
+.muted {
+  overflow: hidden;
+  display: block;
+  font-size: 12px;
+  color: #667085;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mono,
+.code-area,
+.code-block {
+  font-family:
+    SFMono-Regular,
+    Consolas,
+    "Liberation Mono",
+    Menlo,
+    monospace;
+}
+
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--nm-primary);
+  background: rgb(var(--nm-primary-rgb) / 10%);
+}
+
+.action-col {
+  display: flex;
+  gap: 2px;
+}
+
+.code-area {
+  resize: vertical;
+  min-height: 280px;
+}
+
+.code-block {
+  overflow: auto;
+  max-height: 460px;
+  margin: 16px 0 0;
+  padding: 12px;
+  border-radius: 8px;
+  color: #182230;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  background: #f8fafc;
+}
+
+:host-context(.nm-theme-dark) {
+  .deploy-card {
+    border-color: rgb(148 163 184 / 22%);
+    background:
+      radial-gradient(circle at 100% 0%, rgb(var(--nm-primary-rgb) / 8%), transparent 38%),
+      rgb(13 24 40 / 84%);
+  }
+
+  .row-title {
+    color: rgb(248 250 252 / 96%);
+  }
+
+  .row-sub,
+  .muted {
+    color: rgb(226 232 240 / 74%);
+  }
+
+  .code-block {
+    color: rgb(248 250 252 / 92%);
+    background: rgb(15 23 42 / 72%);
+  }
+}
+
+@media (max-width: 767px) {
+  .page-heading {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .page-actions {
+    justify-content: flex-start;
+  }
+}

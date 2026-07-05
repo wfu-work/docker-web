@@ -1,0 +1,188 @@
+<section class="template-page">
+  <div class="page-heading">
+    <title-label title="部署模板" description="管理可复用 Compose 模板，渲染变量并生成部署配置。" />
+    <div class="page-actions">
+      <button nz-button type="button" (click)="getData()">
+        <i nz-icon nzType="reload"></i>
+        刷新
+      </button>
+      <button nz-button nzType="primary" type="button" (click)="openCreate()">
+        <i nz-icon nzType="plus"></i>
+        新建模板
+      </button>
+    </div>
+  </div>
+
+  <nz-card class="template-card" [nzBordered]="false">
+    <form class="filter-form">
+      <se-container [col]="3" labelWidth="88" size="compact">
+        <se label="关键字">
+          <input
+            nz-input
+            name="keyword"
+            [(ngModel)]="q.keyword"
+            placeholder="搜索名称或描述"
+            (keydown.enter)="search()"
+          />
+        </se>
+        <se label="操作">
+          <button nz-button nzType="primary" type="button" (click)="search()">查询</button>
+          <button nz-button type="button" (click)="resetQuery()">重置</button>
+        </se>
+      </se-container>
+    </form>
+  </nz-card>
+
+  <nz-card class="template-card" [nzBordered]="false">
+    <st
+      [data]="data"
+      [columns]="columns"
+      [loading]="loading"
+      [pi]="q.page"
+      [ps]="q.size"
+      [total]="total"
+      [page]="{ front: false, showSize: true, pageSizes: [10, 20, 50], showQuickJumper: true }"
+      (change)="tableChange($event)"
+    >
+      <ng-template st-row="nameRender" let-item>
+        <div class="row-title">{{ item.name }}</div>
+        <div class="row-sub mono">{{ item.guid }}</div>
+      </ng-template>
+      <ng-template st-row="typeRender" let-item>
+        <span class="status-chip">{{ typeText(item.type) }}</span>
+      </ng-template>
+      <ng-template st-row="variablesRender" let-item>
+        <span class="muted">{{ variableSummary(item.variables) }}</span>
+      </ng-template>
+      <ng-template st-row="descriptionRender" let-item>
+        <span class="muted">{{ item.description || '-' }}</span>
+      </ng-template>
+      <ng-template st-row="timeRender" let-item>
+        {{ formatTime(item.updateTime || item.createTime) }}
+      </ng-template>
+      <ng-template st-row="actionsRender" let-item>
+        <div class="action-col">
+          <button nz-button nzType="link" type="button" (click)="openEdit(item)">编辑</button>
+          <button nz-button nzType="link" type="button" (click)="openRender(item)">渲染</button>
+          <button nz-button nzType="link" type="button" (click)="openCreateConfig(item)">
+            生成配置
+          </button>
+          <button nz-button nzType="link" nzDanger type="button" (click)="remove(item)">
+            删除
+          </button>
+        </div>
+      </ng-template>
+    </st>
+  </nz-card>
+</section>
+
+<nz-modal
+  [(nzVisible)]="editorVisible"
+  [nzTitle]="editorTitle"
+  [nzFooter]="editorFooter"
+  [nzWidth]="860"
+  (nzOnCancel)="closeEditor()"
+>
+  <ng-container *nzModalContent>
+    <form [formGroup]="form" class="template-form" (ngSubmit)="save()">
+      <se-container col="2" labelWidth="100">
+        <se label="模板名称" required error="请输入模板名称">
+          <input nz-input formControlName="name" placeholder="例如 nginx-web" />
+        </se>
+        <se label="描述">
+          <input nz-input formControlName="description" placeholder="模板用途" />
+        </se>
+        <se label="模板 YAML" col="1" required error="请输入模板 YAML">
+          <textarea nz-input rows="12" formControlName="content" class="code-area"></textarea>
+        </se>
+        <se label="变量 JSON" col="1" required error="请输入变量 JSON">
+          <textarea
+            nz-input
+            rows="6"
+            formControlName="variables"
+            class="code-area small"
+          ></textarea>
+        </se>
+      </se-container>
+    </form>
+  </ng-container>
+  <ng-template #editorFooter>
+    <button nz-button type="button" (click)="closeEditor()">取消</button>
+    <button nz-button nzType="primary" type="button" [nzLoading]="saving" (click)="save()">
+      保存
+    </button>
+  </ng-template>
+</nz-modal>
+
+<nz-modal
+  [(nzVisible)]="renderVisible"
+  [nzTitle]="'渲染模板 · ' + (activeTemplate?.name || '')"
+  [nzFooter]="renderFooter"
+  [nzWidth]="860"
+  (nzOnCancel)="closeRender()"
+>
+  <ng-container *nzModalContent>
+    <form [formGroup]="renderForm" class="template-form" (ngSubmit)="render()">
+      <se-container col="1" labelWidth="100">
+        <se label="变量值 JSON" required error="请输入变量值 JSON">
+          <textarea nz-input rows="6" formControlName="values" class="code-area small"></textarea>
+        </se>
+      </se-container>
+    </form>
+    @if (preview) {
+      <div class="preview-heading">渲染结果</div>
+      <pre class="code-block">{{ preview.content }}</pre>
+    }
+  </ng-container>
+  <ng-template #renderFooter>
+    <button nz-button type="button" (click)="closeRender()">关闭</button>
+    <button nz-button nzType="primary" type="button" [nzLoading]="renderSaving" (click)="render()">
+      渲染
+    </button>
+  </ng-template>
+</nz-modal>
+
+<nz-modal
+  [(nzVisible)]="createVisible"
+  [nzTitle]="'生成配置 · ' + (activeTemplate?.name || '')"
+  [nzFooter]="createFooter"
+  [nzWidth]="820"
+  (nzOnCancel)="closeCreateConfig()"
+>
+  <ng-container *nzModalContent>
+    <form [formGroup]="createForm" class="template-form" (ngSubmit)="createConfig()">
+      <se-container col="2" labelWidth="100">
+        <se label="配置名称">
+          <input nz-input formControlName="name" placeholder="默认使用模板名称" />
+        </se>
+        <se label="项目名">
+          <input nz-input formControlName="projectName" placeholder="默认由配置名称生成" />
+        </se>
+        <se label="描述" col="1">
+          <textarea nz-input rows="2" formControlName="description"></textarea>
+        </se>
+        <se label="版本说明">
+          <input nz-input formControlName="message" />
+        </se>
+        <se label="创建人">
+          <input nz-input formControlName="createdBy" placeholder="可选" />
+        </se>
+        <se label="变量值 JSON" col="1" required error="请输入变量值 JSON">
+          <textarea nz-input rows="6" formControlName="values" class="code-area small"></textarea>
+        </se>
+      </se-container>
+    </form>
+  </ng-container>
+  <ng-template #createFooter>
+    <button nz-button type="button" (click)="closeCreateConfig()">取消</button>
+    <button
+      nz-button
+      nzType="primary"
+      type="button"
+      [nzLoading]="createSaving"
+      (click)="createConfig()"
+    >
+      生成配置
+    </button>
+  </ng-template>
+</nz-modal>

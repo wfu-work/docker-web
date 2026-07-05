@@ -1,0 +1,85 @@
+<section class="metrics-page">
+  <div class="page-heading">
+    <title-label
+      title="容器指标"
+      description="查看当前主机下每个容器的最新 CPU、内存、网络和 IO 指标。"
+    />
+    <div class="page-actions">
+      <button nz-button type="button" [disabled]="!q.hostGuid" (click)="getData()">
+        <i nz-icon nzType="reload"></i>
+        刷新
+      </button>
+      <button
+        nz-button
+        nzType="primary"
+        type="button"
+        [disabled]="!q.hostGuid"
+        [nzLoading]="syncLoading"
+        (click)="syncMetrics()"
+      >
+        <i nz-icon nzType="sync"></i>
+        同步指标
+      </button>
+    </div>
+  </div>
+
+  <nz-card class="metrics-card" [nzBordered]="false">
+    <form class="filter-form">
+      <se-container [col]="3" labelWidth="88" size="compact">
+        <se label="主机">
+          <nz-select
+            name="hostGuid"
+            [(ngModel)]="q.hostGuid"
+            [nzLoading]="hostLoading"
+            nzPlaceHolder="请选择主机"
+            (ngModelChange)="getData()"
+          >
+            @for (item of hosts; track item.guid) {
+              <nz-option
+                [nzValue]="item.guid"
+                [nzLabel]="item.name + ' · ' + (item.address || item.guid)"
+              />
+            }
+          </nz-select>
+        </se>
+        <se label="任务">
+          <span class="readonly-text mono">{{ latestTask?.guid || '-' }}</span>
+        </se>
+      </se-container>
+    </form>
+  </nz-card>
+
+  <nz-card class="metrics-card" [nzBordered]="false">
+    <st
+      [data]="data"
+      [columns]="columns"
+      [loading]="loading"
+      [page]="{ front: true, showSize: true, pageSizes: [10, 20, 50], showQuickJumper: true }"
+    >
+      <ng-template st-row="nameRender" let-item>
+        <div class="row-title">{{ item.name || shortId(item.containerId) }}</div>
+        <div class="row-sub mono">{{ shortId(item.containerId) }}</div>
+      </ng-template>
+      <ng-template st-row="cpuRender" let-item>
+        <span class="metric-number">{{ formatPercent(item.cpuPercent) }}</span>
+      </ng-template>
+      <ng-template st-row="memoryRender" let-item>
+        <div class="row-title">{{ formatPercent(item.memoryPercent) }}</div>
+        <div class="row-sub">
+          {{ formatBytes(item.memoryUsage) }} / {{ formatBytes(item.memoryLimit) }}
+        </div>
+      </ng-template>
+      <ng-template st-row="networkRender" let-item>
+        <div class="row-title">RX {{ formatBytes(item.networkRxBytes) }}</div>
+        <div class="row-sub">TX {{ formatBytes(item.networkTxBytes) }}</div>
+      </ng-template>
+      <ng-template st-row="blockRender" let-item>
+        <div class="row-title">读 {{ formatBytes(item.blockReadBytes) }}</div>
+        <div class="row-sub">写 {{ formatBytes(item.blockWriteBytes) }}</div>
+      </ng-template>
+      <ng-template st-row="timeRender" let-item>
+        {{ formatTime(item.collectedAt) }}
+      </ng-template>
+    </st>
+  </nz-card>
+</section>

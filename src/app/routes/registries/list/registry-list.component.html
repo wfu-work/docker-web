@@ -1,0 +1,155 @@
+<section class="registry-page">
+  <div class="page-heading">
+    <title-label
+      title="镜像仓库"
+      description="管理 Registry 登录凭据，供镜像拉取和部署任务使用。"
+    />
+    <div class="page-actions">
+      <button nz-button type="button" (click)="getData()">
+        <i nz-icon nzType="reload"></i>
+        刷新
+      </button>
+      <button nz-button nzType="primary" type="button" (click)="openCreate()">
+        <i nz-icon nzType="plus"></i>
+        新建凭据
+      </button>
+    </div>
+  </div>
+
+  <nz-card class="registry-card" [nzBordered]="false">
+    <form class="filter-form">
+      <se-container [col]="3" labelWidth="88" size="compact">
+        <se label="关键字">
+          <input
+            nz-input
+            name="keyword"
+            [(ngModel)]="q.keyword"
+            placeholder="搜索名称、Registry、用户或描述"
+            (keydown.enter)="search()"
+          />
+        </se>
+        <se label="状态">
+          <nz-select name="status" [(ngModel)]="q.status">
+            <nz-option nzValue="" nzLabel="全部" />
+            <nz-option nzValue="enabled" nzLabel="启用" />
+            <nz-option nzValue="disabled" nzLabel="禁用" />
+          </nz-select>
+        </se>
+        <se label="操作">
+          <button nz-button nzType="primary" type="button" (click)="search()">查询</button>
+          <button nz-button type="button" (click)="resetQuery()">重置</button>
+        </se>
+      </se-container>
+    </form>
+  </nz-card>
+
+  <nz-card class="registry-card" [nzBordered]="false">
+    <st
+      [data]="data"
+      [columns]="columns"
+      [loading]="loading"
+      [pi]="q.page"
+      [ps]="q.size"
+      [total]="total"
+      [page]="{ front: false, showSize: true, pageSizes: [10, 20, 50], showQuickJumper: true }"
+      (change)="tableChange($event)"
+    >
+      <ng-template st-row="nameRender" let-item>
+        <div class="row-title">{{ item.name }}</div>
+        <div class="row-sub">{{ item.description || '-' }}</div>
+      </ng-template>
+      <ng-template st-row="registryRender" let-item>
+        <span class="mono">{{ item.registry }}</span>
+      </ng-template>
+      <ng-template st-row="statusRender" let-item>
+        <span class="status-chip" [class.status-disabled]="item.status === 'disabled'">
+          {{ statusText(item.status) }}
+        </span>
+      </ng-template>
+      <ng-template st-row="usedRender" let-item>
+        {{ formatTime(item.lastUsedAt) }}
+      </ng-template>
+      <ng-template st-row="actionsRender" let-item>
+        <div class="action-col">
+          <button nz-button nzType="link" type="button" (click)="openDetail(item)">详情</button>
+          <button nz-button nzType="link" type="button" (click)="openEdit(item)">编辑</button>
+          <button nz-button nzType="link" nzDanger type="button" (click)="remove(item)">
+            删除
+          </button>
+        </div>
+      </ng-template>
+    </st>
+  </nz-card>
+</section>
+
+<nz-modal
+  [(nzVisible)]="editorVisible"
+  [nzTitle]="editorTitle"
+  [nzFooter]="editorFooter"
+  [nzWidth]="720"
+  (nzOnCancel)="closeEditor()"
+>
+  <ng-container *nzModalContent>
+    <form [formGroup]="form" class="registry-form" (ngSubmit)="save()">
+      <se-container col="2" labelWidth="100">
+        <se label="凭据名称" required error="请输入凭据名称">
+          <input nz-input formControlName="name" placeholder="例如 Docker Hub" />
+        </se>
+        <se label="状态">
+          <nz-select formControlName="status">
+            <nz-option nzValue="enabled" nzLabel="启用" />
+            <nz-option nzValue="disabled" nzLabel="禁用" />
+          </nz-select>
+        </se>
+        <se label="Registry" required error="请输入 Registry 地址">
+          <input nz-input formControlName="registry" placeholder="例如 registry-1.docker.io" />
+        </se>
+        <se label="用户名" required error="请输入用户名">
+          <input nz-input formControlName="username" />
+        </se>
+        <se [label]="editing ? '新密码' : '密码'" [required]="!editing" error="请输入密码">
+          <app-password-input
+            formControlName="password"
+            size="default"
+            placeholder="编辑时留空表示不修改"
+          />
+        </se>
+        <se label="邮箱">
+          <input nz-input formControlName="email" />
+        </se>
+        <se label="描述" col="1">
+          <textarea nz-input rows="3" formControlName="description"></textarea>
+        </se>
+      </se-container>
+    </form>
+  </ng-container>
+  <ng-template #editorFooter>
+    <button nz-button type="button" (click)="closeEditor()">取消</button>
+    <button nz-button nzType="primary" type="button" [nzLoading]="saving" (click)="save()">
+      保存
+    </button>
+  </ng-template>
+</nz-modal>
+
+<nz-modal
+  [(nzVisible)]="detailVisible"
+  nzTitle="仓库凭据详情"
+  [nzFooter]="null"
+  (nzOnCancel)="closeDetail()"
+>
+  <ng-container *nzModalContent>
+    @if (detail; as item) {
+      <sv-container col="1" labelWidth="110">
+        <sv label="凭据名称">{{ item.name }}</sv>
+        <sv label="Registry"
+          ><span class="mono">{{ item.registry }}</span></sv
+        >
+        <sv label="用户名">{{ item.username || '-' }}</sv>
+        <sv label="邮箱">{{ item.email || '-' }}</sv>
+        <sv label="状态">{{ statusText(item.status) }}</sv>
+        <sv label="最近使用">{{ formatTime(item.lastUsedAt) }}</sv>
+        <sv label="描述">{{ item.description || '-' }}</sv>
+      </sv-container>
+    }
+  </ng-container>
+</nz-modal>

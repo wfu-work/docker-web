@@ -1,0 +1,101 @@
+<section class="monitor-page">
+  <div class="page-heading">
+    <title-label title="监控中心" description="查看主机资源概览、容器数量和最近采集时间。" />
+    <div class="page-actions">
+      <button nz-button type="button" [disabled]="!q.hostGuid" (click)="loadOverview()">
+        <i nz-icon nzType="reload"></i>
+        刷新
+      </button>
+      <button
+        nz-button
+        nzType="primary"
+        type="button"
+        [disabled]="!q.hostGuid"
+        [nzLoading]="syncLoading"
+        (click)="syncMetrics()"
+      >
+        <i nz-icon nzType="sync"></i>
+        同步指标
+      </button>
+    </div>
+  </div>
+
+  <nz-card class="monitor-card" [nzBordered]="false">
+    <form class="filter-form">
+      <se-container [col]="3" labelWidth="88" size="compact">
+        <se label="主机">
+          <nz-select
+            name="hostGuid"
+            [(ngModel)]="q.hostGuid"
+            [nzLoading]="hostLoading"
+            nzPlaceHolder="请选择主机"
+            (ngModelChange)="loadOverview()"
+          >
+            @for (item of hosts; track item.guid) {
+              <nz-option
+                [nzValue]="item.guid"
+                [nzLabel]="item.name + ' · ' + (item.address || item.guid)"
+              />
+            }
+          </nz-select>
+        </se>
+        <se label="采集时间">
+          <span class="readonly-text">{{ formatTime(metric?.collectedAt) }}</span>
+        </se>
+        <se label="任务">
+          <span class="readonly-text mono">{{ latestTask?.guid || '-' }}</span>
+        </se>
+      </se-container>
+    </form>
+  </nz-card>
+
+  <nz-spin [nzSpinning]="loading">
+    <div class="metric-grid">
+      <nz-card class="metric-card" [nzBordered]="false">
+        <div class="metric-title">CPU</div>
+        <div class="metric-value">{{ formatPercent(metric?.cpuPercent) }}</div>
+        <nz-progress [nzPercent]="metric?.cpuPercent || 0" [nzShowInfo]="false" />
+        <div class="metric-sub">{{ metric?.cpuCores || 0 }} 核</div>
+      </nz-card>
+
+      <nz-card class="metric-card" [nzBordered]="false">
+        <div class="metric-title">内存</div>
+        <div class="metric-value">{{ formatPercent(metric?.memoryPercent) }}</div>
+        <nz-progress [nzPercent]="metric?.memoryPercent || 0" [nzShowInfo]="false" />
+        <div class="metric-sub">
+          {{ formatBytes(metric?.memoryUsed) }} / {{ formatBytes(metric?.memoryTotal) }}
+        </div>
+      </nz-card>
+
+      <nz-card class="metric-card" [nzBordered]="false">
+        <div class="metric-title">磁盘</div>
+        <div class="metric-value">{{ formatPercent(metric?.diskPercent) }}</div>
+        <nz-progress [nzPercent]="metric?.diskPercent || 0" [nzShowInfo]="false" />
+        <div class="metric-sub">
+          {{ formatBytes(metric?.diskUsed) }} / {{ formatBytes(metric?.diskTotal) }}
+        </div>
+      </nz-card>
+
+      <nz-card class="metric-card" [nzBordered]="false">
+        <div class="metric-title">网络</div>
+        <div class="metric-value">{{ formatBytes(metric?.networkRxBytes) }}</div>
+        <div class="metric-sub">接收</div>
+        <div class="metric-pair">发送：{{ formatBytes(metric?.networkTxBytes) }}</div>
+      </nz-card>
+
+      <nz-card class="metric-card" [nzBordered]="false">
+        <div class="metric-title">容器</div>
+        <div class="metric-value">
+          {{ overview?.containerRunning || 0 }} / {{ overview?.containerTotal || 0 }}
+        </div>
+        <div class="metric-sub">运行中 / 总数</div>
+      </nz-card>
+
+      <nz-card class="metric-card" [nzBordered]="false">
+        <div class="metric-title">镜像</div>
+        <div class="metric-value">{{ overview?.imageTotal || 0 }}</div>
+        <div class="metric-sub">当前主机镜像数</div>
+      </nz-card>
+    </div>
+  </nz-spin>
+</section>

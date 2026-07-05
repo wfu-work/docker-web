@@ -1,0 +1,325 @@
+<section class="deploy-page">
+  <div class="page-heading">
+    <title-label
+      title="部署配置"
+      description="管理 Compose YAML 配置、版本，并创建校验、发布和回滚任务。"
+    />
+    <div class="page-actions">
+      <button nz-button type="button" (click)="getData()">
+        <i nz-icon nzType="reload"></i>
+        刷新
+      </button>
+      <button nz-button nzType="primary" type="button" (click)="openCreate()">
+        <i nz-icon nzType="plus"></i>
+        新建配置
+      </button>
+    </div>
+  </div>
+
+  <nz-card class="deploy-card" [nzBordered]="false">
+    <form class="filter-form">
+      <se-container [col]="3" labelWidth="88" size="compact">
+        <se label="关键字">
+          <input
+            nz-input
+            name="keyword"
+            [(ngModel)]="q.keyword"
+            placeholder="搜索名称、项目名或描述"
+            (keydown.enter)="search()"
+          />
+        </se>
+        <se label="类型">
+          <nz-select name="type" [(ngModel)]="q.type">
+            <nz-option nzValue="" nzLabel="全部" />
+            <nz-option nzValue="compose" nzLabel="Compose" />
+          </nz-select>
+        </se>
+        <se label="操作">
+          <button nz-button nzType="primary" type="button" (click)="search()">查询</button>
+          <button nz-button type="button" (click)="resetQuery()">重置</button>
+        </se>
+      </se-container>
+    </form>
+  </nz-card>
+
+  <nz-card class="deploy-card" [nzBordered]="false">
+    <st
+      [data]="data"
+      [columns]="columns"
+      [loading]="loading"
+      [pi]="q.page"
+      [ps]="q.size"
+      [total]="total"
+      [page]="{ front: false, showSize: true, pageSizes: [10, 20, 50], showQuickJumper: true }"
+      (change)="tableChange($event)"
+    >
+      <ng-template st-row="nameRender" let-item>
+        <div class="row-title">{{ item.name }}</div>
+        <div class="row-sub mono">{{ item.guid }}</div>
+      </ng-template>
+      <ng-template st-row="projectRender" let-item>
+        <span class="mono">{{ item.projectName || '-' }}</span>
+      </ng-template>
+      <ng-template st-row="typeRender" let-item>
+        <span class="status-chip">{{ typeText(item.type) }}</span>
+      </ng-template>
+      <ng-template st-row="versionRender" let-item>
+        <span class="mono">{{ shortGuid(item.currentVersionGuid) }}</span>
+      </ng-template>
+      <ng-template st-row="descriptionRender" let-item>
+        <span class="muted">{{ item.description || '-' }}</span>
+      </ng-template>
+      <ng-template st-row="timeRender" let-item>
+        {{ formatTime(item.updateTime || item.createTime) }}
+      </ng-template>
+      <ng-template st-row="actionsRender" let-item>
+        <div class="action-col">
+          <button nz-button nzType="link" type="button" (click)="openEdit(item)">编辑</button>
+          <button nz-button nzType="link" type="button" (click)="openVersions(item)">版本</button>
+          <button nz-button nzType="link" type="button" (click)="openAction('validate', item)">
+            校验
+          </button>
+          <button nz-button nzType="link" type="button" (click)="openAction('deploy', item)">
+            发布
+          </button>
+          <button nz-button nzType="link" type="button" (click)="openAction('rollback', item)">
+            回滚
+          </button>
+          <button nz-button nzType="link" nzDanger type="button" (click)="remove(item)">
+            删除
+          </button>
+        </div>
+      </ng-template>
+    </st>
+  </nz-card>
+</section>
+
+<nz-modal
+  [(nzVisible)]="editorVisible"
+  [nzTitle]="editorTitle"
+  [nzFooter]="editorFooter"
+  [nzWidth]="860"
+  (nzOnCancel)="closeEditor()"
+>
+  <ng-container *nzModalContent>
+    <form [formGroup]="form" class="deploy-form" (ngSubmit)="save()">
+      <se-container col="2" labelWidth="100">
+        <se label="配置名称" required error="请输入配置名称">
+          <input nz-input formControlName="name" placeholder="例如 web-stack" />
+        </se>
+        <se label="项目名">
+          <input nz-input formControlName="projectName" placeholder="默认由名称生成" />
+        </se>
+        <se label="描述" col="1">
+          <textarea
+            nz-input
+            rows="2"
+            formControlName="description"
+            placeholder="配置用途、环境或注意事项"
+          ></textarea>
+        </se>
+        <se label="YAML" col="1" required error="请输入 Compose YAML">
+          <textarea nz-input rows="14" formControlName="content" class="code-area"></textarea>
+        </se>
+        <se label="版本说明">
+          <input nz-input formControlName="message" placeholder="例如 调整镜像版本" />
+        </se>
+        <se label="创建人">
+          <input nz-input formControlName="createdBy" placeholder="可选" />
+        </se>
+      </se-container>
+    </form>
+  </ng-container>
+  <ng-template #editorFooter>
+    <button nz-button type="button" (click)="closeEditor()">取消</button>
+    <button nz-button nzType="primary" type="button" [nzLoading]="saving" (click)="save()">
+      保存
+    </button>
+  </ng-template>
+</nz-modal>
+
+<nz-modal
+  [(nzVisible)]="versionsVisible"
+  [nzTitle]="'版本管理 · ' + (activeConfig?.name || '')"
+  [nzFooter]="versionsFooter"
+  [nzWidth]="860"
+  (nzOnCancel)="closeVersions()"
+>
+  <ng-container *nzModalContent>
+    <st
+      [data]="versions"
+      [columns]="versionColumns"
+      [loading]="versionLoading"
+      [pi]="versionQ.page"
+      [ps]="versionQ.size"
+      [total]="versionTotal"
+      [page]="{ front: false, showSize: true, pageSizes: [5, 10, 20], showQuickJumper: true }"
+      (change)="versionTableChange($event)"
+    >
+      <ng-template st-row="versionNoRender" let-item>
+        <div class="row-title">v{{ item.versionNo }}</div>
+        <div class="row-sub mono">{{ checksumText(item.checksum) }}</div>
+      </ng-template>
+      <ng-template st-row="messageRender" let-item>
+        <span class="muted">{{ item.message || '-' }}</span>
+      </ng-template>
+      <ng-template st-row="versionTimeRender" let-item>
+        {{ formatTime(item.createTime) }}
+      </ng-template>
+      <ng-template st-row="versionActionsRender" let-item>
+        <button nz-button nzType="link" type="button" (click)="openVersionDetail(item)">
+          查看
+        </button>
+      </ng-template>
+    </st>
+  </ng-container>
+  <ng-template #versionsFooter>
+    <button nz-button type="button" (click)="closeVersions()">关闭</button>
+    <button nz-button nzType="primary" type="button" (click)="openVersionCreate()">新增版本</button>
+  </ng-template>
+</nz-modal>
+
+<nz-modal
+  [(nzVisible)]="versionEditorVisible"
+  nzTitle="新增版本"
+  [nzFooter]="versionEditorFooter"
+  [nzWidth]="820"
+  (nzOnCancel)="closeVersionEditor()"
+>
+  <ng-container *nzModalContent>
+    <form [formGroup]="versionForm" class="deploy-form" (ngSubmit)="createVersion()">
+      <se-container col="1" labelWidth="100">
+        <se label="YAML" required error="请输入 Compose YAML">
+          <textarea nz-input rows="14" formControlName="content" class="code-area"></textarea>
+        </se>
+        <se label="版本说明">
+          <input nz-input formControlName="message" placeholder="例如 调整镜像版本" />
+        </se>
+        <se label="创建人">
+          <input nz-input formControlName="createdBy" placeholder="可选" />
+        </se>
+      </se-container>
+    </form>
+  </ng-container>
+  <ng-template #versionEditorFooter>
+    <button nz-button type="button" (click)="closeVersionEditor()">取消</button>
+    <button
+      nz-button
+      nzType="primary"
+      type="button"
+      [nzLoading]="versionSaving"
+      (click)="createVersion()"
+    >
+      保存版本
+    </button>
+  </ng-template>
+</nz-modal>
+
+<nz-modal
+  [(nzVisible)]="actionVisible"
+  [nzTitle]="actionTitle + ' · ' + (activeConfig?.name || '')"
+  [nzFooter]="actionFooter"
+  [nzWidth]="760"
+  (nzOnCancel)="closeAction()"
+>
+  <ng-container *nzModalContent>
+    <form [formGroup]="actionForm" class="deploy-form" (ngSubmit)="submitAction()">
+      <se-container col="2" labelWidth="100">
+        <se label="主机" required error="请选择主机">
+          <nz-select
+            formControlName="hostGuid"
+            [nzLoading]="hostLoading"
+            nzPlaceHolder="请选择主机"
+          >
+            @for (item of hosts; track item.guid) {
+              <nz-option
+                [nzValue]="item.guid"
+                [nzLabel]="item.name + ' · ' + (item.address || item.guid)"
+              />
+            }
+          </nz-select>
+        </se>
+        <se label="版本" required error="请选择版本">
+          <nz-select formControlName="versionGuid" nzPlaceHolder="请选择版本">
+            @for (item of versions; track item.guid) {
+              <nz-option
+                [nzValue]="item.guid"
+                [nzLabel]="'v' + item.versionNo + ' · ' + checksumText(item.checksum)"
+              />
+            }
+          </nz-select>
+        </se>
+        <se label="项目名">
+          <input nz-input formControlName="projectName" placeholder="默认使用配置项目名" />
+        </se>
+        @if (actionMode === 'deploy') {
+          <se label="动作">
+            <nz-select formControlName="action">
+              @for (item of actionOptions; track item.value) {
+                <nz-option [nzValue]="item.value" [nzLabel]="item.label" />
+              }
+            </nz-select>
+          </se>
+        }
+        <se label="服务">
+          <input nz-input formControlName="services" placeholder="多个服务用逗号或换行分隔" />
+        </se>
+        <se label="Profiles">
+          <input nz-input formControlName="profiles" placeholder="多个 profile 用逗号或换行分隔" />
+        </se>
+        <se label="超时秒数">
+          <nz-input-number
+            formControlName="timeoutSeconds"
+            [nzMin]="30"
+            [nzMax]="86400"
+            [nzStep]="30"
+          />
+        </se>
+        <se label="操作人">
+          <input nz-input formControlName="operator" placeholder="可选" />
+        </se>
+        @if (actionMode === 'deploy') {
+          <se label="拉取镜像">
+            <nz-switch formControlName="pull" />
+          </se>
+          <se label="清理孤儿容器">
+            <nz-switch formControlName="removeOrphans" />
+          </se>
+        }
+      </se-container>
+    </form>
+  </ng-container>
+  <ng-template #actionFooter>
+    <button nz-button type="button" (click)="closeAction()">取消</button>
+    <button
+      nz-button
+      nzType="primary"
+      type="button"
+      [nzLoading]="actionSaving"
+      (click)="submitAction()"
+    >
+      创建任务
+    </button>
+  </ng-template>
+</nz-modal>
+
+<nz-modal
+  [(nzVisible)]="detailVisible"
+  [nzTitle]="'版本内容 · v' + (detailVersion?.versionNo || '')"
+  [nzFooter]="null"
+  [nzWidth]="820"
+  (nzOnCancel)="closeDetail()"
+>
+  <ng-container *nzModalContent>
+    @if (detailVersion; as item) {
+      <sv-container col="2" labelWidth="100">
+        <sv label="版本">v{{ item.versionNo }}</sv>
+        <sv label="校验值"
+          ><span class="mono">{{ item.checksum || '-' }}</span></sv
+        >
+        <sv label="说明" col="1">{{ item.message || '-' }}</sv>
+      </sv-container>
+      <pre class="code-block">{{ item.content }}</pre>
+    }
+  </ng-container>
+</nz-modal>

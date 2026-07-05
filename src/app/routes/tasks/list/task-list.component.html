@@ -1,0 +1,177 @@
+<section class="task-page">
+  <div class="page-heading">
+    <title-label title="任务中心" description="查看远程操作任务、任务详情和事件时间线。" />
+    <div class="page-actions">
+      <button nz-button type="button" (click)="getData()">
+        <i nz-icon nzType="reload"></i>
+        刷新
+      </button>
+    </div>
+  </div>
+
+  <nz-card class="task-card" [nzBordered]="false">
+    <form class="filter-form">
+      <se-container [col]="4" labelWidth="88" size="compact">
+        <se label="关键字">
+          <input
+            nz-input
+            name="keyword"
+            [(ngModel)]="q.keyword"
+            placeholder="任务 GUID、主机、Agent 或错误信息"
+            (keydown.enter)="search()"
+          />
+        </se>
+        <se label="状态">
+          <nz-select name="status" [(ngModel)]="q.status">
+            @for (item of statusOptions; track item.value) {
+              <nz-option [nzValue]="item.value" [nzLabel]="item.label" />
+            }
+          </nz-select>
+        </se>
+        <se label="类型">
+          <nz-select name="type" [(ngModel)]="q.type">
+            @for (item of typeOptions; track item.value) {
+              <nz-option [nzValue]="item.value" [nzLabel]="item.label" />
+            }
+          </nz-select>
+        </se>
+        <se label="操作">
+          <button nz-button nzType="primary" type="button" (click)="search()">查询</button>
+          <button nz-button type="button" (click)="resetQuery()">重置</button>
+        </se>
+      </se-container>
+    </form>
+  </nz-card>
+
+  <nz-card class="task-card" [nzBordered]="false">
+    <st
+      [data]="data"
+      [columns]="columns"
+      [loading]="loading"
+      [pi]="q.page"
+      [ps]="q.size"
+      [total]="total"
+      [page]="{ front: false, showSize: true, pageSizes: [10, 20, 50], showQuickJumper: true }"
+      (change)="tableChange($event)"
+    >
+      <ng-template st-row="taskRender" let-item>
+        <div class="row-title mono">{{ item.guid }}</div>
+        <div class="row-sub">Agent：{{ shortGuid(item.agentGuid) }}</div>
+      </ng-template>
+      <ng-template st-row="typeRender" let-item>
+        <div class="row-title">{{ typeText(item.type) }}</div>
+        <div class="row-sub mono">{{ item.type }}</div>
+      </ng-template>
+      <ng-template st-row="statusRender" let-item>
+        <span [class]="'status-chip ' + statusClass(item.status)">
+          {{ statusText(item.status) }}
+        </span>
+      </ng-template>
+      <ng-template st-row="hostRender" let-item>
+        <span class="mono">{{ shortGuid(item.hostGuid) }}</span>
+      </ng-template>
+      <ng-template st-row="startedRender" let-item>
+        {{ formatTime(item.startedAt) }}
+      </ng-template>
+      <ng-template st-row="finishedRender" let-item>
+        {{ formatTime(item.finishedAt) }}
+      </ng-template>
+      <ng-template st-row="errorRender" let-item>
+        <span class="muted">{{ item.errorMessage || '-' }}</span>
+      </ng-template>
+      <ng-template st-row="actionsRender" let-item>
+        <div class="action-col">
+          <button nz-button nzType="link" type="button" (click)="openDetail(item)">详情</button>
+          @if (canCancel(item)) {
+            <button
+              nz-button
+              nzType="link"
+              nzDanger
+              type="button"
+              [nzLoading]="cancellingGuid === item.guid"
+              (click)="cancel(item)"
+            >
+              取消
+            </button>
+          }
+        </div>
+      </ng-template>
+    </st>
+  </nz-card>
+</section>
+
+<nz-modal
+  [(nzVisible)]="detailVisible"
+  nzTitle="任务详情"
+  [nzFooter]="null"
+  [nzWidth]="920"
+  (nzOnCancel)="closeDetail()"
+>
+  <ng-container *nzModalContent>
+    @if (detailTask; as item) {
+      <nz-spin [nzSpinning]="detailLoading">
+        <nz-tabs>
+          <nz-tab nzTitle="基本信息">
+            <sv-container col="2" labelWidth="120">
+              <sv label="任务 GUID"
+                ><span class="mono">{{ item.guid }}</span></sv
+              >
+              <sv label="状态">
+                <span [class]="'status-chip ' + statusClass(item.status)">
+                  {{ statusText(item.status) }}
+                </span>
+              </sv>
+              <sv label="任务类型">{{ typeText(item.type) }}</sv>
+              <sv label="主机 GUID"
+                ><span class="mono">{{ item.hostGuid }}</span></sv
+              >
+              <sv label="Agent GUID"
+                ><span class="mono">{{ item.agentGuid || '-' }}</span></sv
+              >
+              <sv label="超时秒数">{{ item.timeoutSeconds || '-' }}</sv>
+              <sv label="开始时间">{{ formatTime(item.startedAt) }}</sv>
+              <sv label="结束时间">{{ formatTime(item.finishedAt) }}</sv>
+              <sv label="错误信息" col="1">{{ item.errorMessage || '-' }}</sv>
+            </sv-container>
+            <div class="json-grid">
+              <div>
+                <h3>任务载荷</h3>
+                <pre class="json-block">{{ jsonText(item.payload) }}</pre>
+              </div>
+              <div>
+                <h3>执行结果</h3>
+                <pre class="json-block">{{ jsonText(item.result) }}</pre>
+              </div>
+            </div>
+          </nz-tab>
+          <nz-tab nzTitle="事件时间线">
+            <nz-spin [nzSpinning]="eventLoading">
+              @if (events.length) {
+                <nz-timeline>
+                  @for (event of events; track trackEvent($index, event)) {
+                    <nz-timeline-item [nzColor]="timelineColor(event.status)">
+                      <div class="event-row">
+                        <div class="event-heading">
+                          <span [class]="'status-chip ' + statusClass(event.status)">
+                            {{ statusText(event.status) }}
+                          </span>
+                          <span>{{ formatTime(event.createTime) }}</span>
+                        </div>
+                        <div class="event-message">{{ event.message || '-' }}</div>
+                        @if (event.data) {
+                          <pre class="json-block compact">{{ jsonText(event.data) }}</pre>
+                        }
+                      </div>
+                    </nz-timeline-item>
+                  }
+                </nz-timeline>
+              } @else {
+                <div class="empty-state">暂无任务事件</div>
+              }
+            </nz-spin>
+          </nz-tab>
+        </nz-tabs>
+      </nz-spin>
+    }
+  </ng-container>
+</nz-modal>

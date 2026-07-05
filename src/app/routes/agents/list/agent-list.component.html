@@ -1,0 +1,137 @@
+<section class="agent-page">
+  <div class="page-heading">
+    <title-label
+      title="Agent 管理"
+      description="查看 Agent 注册、心跳、版本、平台和 Docker 版本。"
+    />
+    <div class="page-actions">
+      <button nz-button type="button" (click)="getData()">
+        <i nz-icon nzType="reload"></i>
+        刷新
+      </button>
+      <a nz-button nzType="primary" routerLink="/hosts/list">
+        <i nz-icon nzType="plus"></i>
+        生成 Token
+      </a>
+    </div>
+  </div>
+
+  <nz-card class="agent-card" [nzBordered]="false">
+    <form class="filter-form">
+      <se-container [col]="4" labelWidth="88" size="compact">
+        <se label="关键字">
+          <input
+            nz-input
+            name="keyword"
+            [(ngModel)]="q.keyword"
+            placeholder="搜索名称、版本或平台"
+            (keydown.enter)="search()"
+          />
+        </se>
+        <se label="主机 GUID">
+          <input
+            nz-input
+            name="hostGuid"
+            [(ngModel)]="q.hostGuid"
+            placeholder="按主机 GUID 过滤"
+            (keydown.enter)="search()"
+          />
+        </se>
+        <se label="状态">
+          <nz-select name="status" [(ngModel)]="q.status" nzPlaceHolder="全部状态">
+            <nz-option nzValue="" nzLabel="全部状态" />
+            @for (item of statusOptions; track item.value) {
+              <nz-option [nzValue]="item.value" [nzLabel]="item.label" />
+            }
+          </nz-select>
+        </se>
+        <se label="操作">
+          <button nz-button nzType="primary" type="button" (click)="search()">
+            <i nz-icon nzType="search"></i>
+            查询
+          </button>
+          <button nz-button type="button" (click)="resetQuery()">重置</button>
+        </se>
+      </se-container>
+    </form>
+  </nz-card>
+
+  <nz-card class="agent-card" [nzBordered]="false">
+    <st
+      [data]="data"
+      [columns]="columns"
+      [loading]="loading"
+      [pi]="q.page"
+      [ps]="q.size"
+      [total]="total"
+      [page]="{ front: false, showSize: true, pageSizes: [10, 20, 50], showQuickJumper: true }"
+      (change)="tableChange($event)"
+    >
+      <ng-template st-row="nameRender" let-item>
+        <div class="row-title">{{ item.name || '未命名 Agent' }}</div>
+        <div class="row-sub mono">{{ item.guid }}</div>
+      </ng-template>
+
+      <ng-template st-row="hostRender" let-item>
+        <span class="mono">{{ item.hostGuid || '-' }}</span>
+      </ng-template>
+
+      <ng-template st-row="statusRender" let-item>
+        <span
+          class="status-chip"
+          [class.status-online]="item.status === 'online'"
+          [class.status-pending]="item.status === 'pending'"
+          [class.status-disabled]="item.status === 'disabled'"
+        >
+          {{ statusText(item.status) }}
+        </span>
+      </ng-template>
+
+      <ng-template st-row="versionRender" let-item>
+        <div>{{ item.version || '-' }}</div>
+        <div class="row-sub">Docker {{ item.dockerVersion || '-' }}</div>
+      </ng-template>
+
+      <ng-template st-row="platformRender" let-item>
+        {{ item.os || '-' }} / {{ item.arch || '-' }}
+      </ng-template>
+
+      <ng-template st-row="heartbeatRender" let-item>
+        {{ formatTime(item.lastHeartbeatAt) }}
+      </ng-template>
+
+      <ng-template st-row="actionsRender" let-item>
+        <button nz-button nzType="link" type="button" (click)="openDetail(item)">详情</button>
+      </ng-template>
+    </st>
+  </nz-card>
+</section>
+
+<nz-modal
+  [(nzVisible)]="detailVisible"
+  nzTitle="Agent 详情"
+  [nzFooter]="null"
+  (nzOnCancel)="closeDetail()"
+>
+  <ng-container *nzModalContent>
+    @if (detailAgent; as item) {
+      <sv-container col="1" labelWidth="130">
+        <sv label="Agent 名称">{{ item.name || '-' }}</sv>
+        <sv label="Agent GUID">
+          <span class="mono">{{ item.guid }}</span>
+        </sv>
+        <sv label="主机 GUID">
+          <span class="mono">{{ item.hostGuid || '-' }}</span>
+        </sv>
+        <sv label="状态">{{ statusText(item.status) }}</sv>
+        <sv label="Agent 版本">{{ item.version || '-' }}</sv>
+        <sv label="Docker 版本">{{ item.dockerVersion || '-' }}</sv>
+        <sv label="系统平台">{{ item.os || '-' }} / {{ item.arch || '-' }}</sv>
+        <sv label="注册时间">{{ formatTime(item.registeredAt) }}</sv>
+        <sv label="最后心跳">{{ formatTime(item.lastHeartbeatAt) }}</sv>
+        <sv label="创建时间">{{ formatTime(item.createTime) }}</sv>
+        <sv label="更新时间">{{ formatTime(item.updateTime) }}</sv>
+      </sv-container>
+    }
+  </ng-container>
+</nz-modal>

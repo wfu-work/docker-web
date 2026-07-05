@@ -1,0 +1,133 @@
+<section class="docker-page">
+  <div class="page-heading">
+    <title-label
+      title="容器管理"
+      description="按主机查看容器快照，并创建启动、停止、重启和删除任务。"
+    />
+    <div class="page-actions">
+      <button nz-button type="button" (click)="getData()">
+        <i nz-icon nzType="reload"></i>
+        刷新
+      </button>
+      <button
+        nz-button
+        nzType="primary"
+        type="button"
+        [disabled]="!q.hostGuid"
+        [nzLoading]="taskLoading"
+        (click)="sync()"
+      >
+        <i nz-icon nzType="sync"></i>
+        同步容器
+      </button>
+    </div>
+  </div>
+
+  <nz-card class="docker-card" [nzBordered]="false">
+    <form class="filter-form">
+      <se-container [col]="3" labelWidth="88" size="compact">
+        <se label="主机">
+          <nz-select
+            name="hostGuid"
+            [(ngModel)]="q.hostGuid"
+            [nzLoading]="hostLoading"
+            nzPlaceHolder="请选择主机"
+            (ngModelChange)="hostChange()"
+          >
+            @for (item of hosts; track item.guid) {
+              <nz-option
+                [nzValue]="item.guid"
+                [nzLabel]="item.name + ' · ' + (item.address || item.guid)"
+              />
+            }
+          </nz-select>
+        </se>
+        <se label="关键字">
+          <input
+            nz-input
+            name="keyword"
+            [(ngModel)]="q.keyword"
+            placeholder="搜索容器、镜像、状态"
+            (keydown.enter)="search()"
+          />
+        </se>
+        <se label="操作">
+          <button nz-button nzType="primary" type="button" (click)="search()">查询</button>
+          <button nz-button type="button" (click)="resetQuery()">重置</button>
+        </se>
+      </se-container>
+    </form>
+  </nz-card>
+
+  <nz-card class="docker-card" [nzBordered]="false">
+    <st
+      [data]="data"
+      [columns]="columns"
+      [loading]="loading"
+      [pi]="q.page"
+      [ps]="q.size"
+      [total]="total"
+      [page]="{ front: false, showSize: true, pageSizes: [10, 20, 50], showQuickJumper: true }"
+      (change)="tableChange($event)"
+    >
+      <ng-template st-row="nameRender" let-item>
+        <div class="row-title">{{ displayName(item) }}</div>
+        <div class="row-sub mono">{{ shortId(item.containerId) }}</div>
+      </ng-template>
+      <ng-template st-row="imageRender" let-item>
+        <div class="row-title">{{ item.image || '-' }}</div>
+        <div class="row-sub mono">{{ shortId(item.imageId) }}</div>
+      </ng-template>
+      <ng-template st-row="stateRender" let-item>
+        <span class="status-chip" [class.status-running]="item.state === 'running'">
+          {{ stateText(item.state) }}
+        </span>
+        <div class="row-sub">{{ item.status || '-' }}</div>
+      </ng-template>
+      <ng-template st-row="portsRender" let-item>
+        <span class="muted">{{ portText(item.ports) }}</span>
+      </ng-template>
+      <ng-template st-row="syncedRender" let-item>
+        {{ formatTime(item.syncedAt) }}
+      </ng-template>
+      <ng-template st-row="actionsRender" let-item>
+        <div class="action-col">
+          <button nz-button nzType="link" type="button" (click)="openDetail(item)">详情</button>
+          <button nz-button nzType="link" type="button" (click)="start(item)">启动</button>
+          <button nz-button nzType="link" type="button" (click)="stop(item)">停止</button>
+          <button nz-button nzType="link" type="button" (click)="restart(item)">重启</button>
+          <button nz-button nzType="link" nzDanger type="button" (click)="remove(item)">
+            删除
+          </button>
+        </div>
+      </ng-template>
+    </st>
+  </nz-card>
+</section>
+
+<nz-modal
+  [(nzVisible)]="detailVisible"
+  nzTitle="容器详情"
+  [nzFooter]="null"
+  (nzOnCancel)="closeDetail()"
+>
+  <ng-container *nzModalContent>
+    @if (detailContainer; as item) {
+      <sv-container col="1" labelWidth="120">
+        <sv label="容器名称">{{ displayName(item) }}</sv>
+        <sv label="容器 ID"
+          ><span class="mono">{{ item.containerId }}</span></sv
+        >
+        <sv label="镜像">{{ item.image || '-' }}</sv>
+        <sv label="镜像 ID"
+          ><span class="mono">{{ item.imageId || '-' }}</span></sv
+        >
+        <sv label="状态">{{ stateText(item.state) }} · {{ item.status || '-' }}</sv>
+        <sv label="命令">{{ item.command || '-' }}</sv>
+        <sv label="端口">{{ portText(item.ports) }}</sv>
+        <sv label="创建时间">{{ formatTime(item.createdAt) }}</sv>
+        <sv label="同步时间">{{ formatTime(item.syncedAt) }}</sv>
+      </sv-container>
+    }
+  </ng-container>
+</nz-modal>

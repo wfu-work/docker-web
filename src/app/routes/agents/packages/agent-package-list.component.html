@@ -1,0 +1,233 @@
+<section class="package-page">
+  <div class="page-heading">
+    <title-label
+      title="Agent 升级包"
+      description="管理 Agent 升级包，并为在线 Agent 创建升级任务。"
+    />
+    <div class="page-actions">
+      <button nz-button type="button" (click)="getData()">
+        <i nz-icon nzType="reload"></i>
+        刷新
+      </button>
+      <button nz-button nzType="primary" type="button" (click)="openCreate()">
+        <i nz-icon nzType="plus"></i>
+        新建升级包
+      </button>
+    </div>
+  </div>
+
+  <nz-card class="package-card" [nzBordered]="false">
+    <form class="filter-form">
+      <se-container [col]="4" labelWidth="88" size="compact">
+        <se label="关键字">
+          <input
+            nz-input
+            name="keyword"
+            [(ngModel)]="q.keyword"
+            placeholder="搜索版本、平台、地址或说明"
+            (keydown.enter)="search()"
+          />
+        </se>
+        <se label="状态">
+          <nz-select name="status" [(ngModel)]="q.status">
+            <nz-option nzValue="" nzLabel="全部" />
+            <nz-option nzValue="enabled" nzLabel="启用" />
+            <nz-option nzValue="disabled" nzLabel="禁用" />
+          </nz-select>
+        </se>
+        <se label="OS">
+          <input nz-input name="os" [(ngModel)]="q.os" placeholder="linux / darwin" />
+        </se>
+        <se label="Arch">
+          <input nz-input name="arch" [(ngModel)]="q.arch" placeholder="amd64 / arm64" />
+        </se>
+        <se label="操作">
+          <button nz-button nzType="primary" type="button" (click)="search()">查询</button>
+          <button nz-button type="button" (click)="resetQuery()">重置</button>
+        </se>
+      </se-container>
+    </form>
+  </nz-card>
+
+  <nz-card class="package-card" [nzBordered]="false">
+    <st
+      [data]="data"
+      [columns]="columns"
+      [loading]="loading"
+      [pi]="q.page"
+      [ps]="q.size"
+      [total]="total"
+      [page]="{ front: false, showSize: true, pageSizes: [10, 20, 50], showQuickJumper: true }"
+      (change)="tableChange($event)"
+    >
+      <ng-template st-row="versionRender" let-item>
+        <div class="row-title">{{ item.version }}</div>
+        <div class="row-sub mono">{{ short(item.sha256) }}</div>
+      </ng-template>
+      <ng-template st-row="platformRender" let-item>
+        <span class="mono">{{ item.os || '*' }}/{{ item.arch || '*' }}</span>
+      </ng-template>
+      <ng-template st-row="urlRender" let-item>
+        <span class="muted mono">{{ item.downloadUrl }}</span>
+      </ng-template>
+      <ng-template st-row="statusRender" let-item>
+        <span class="status-chip" [class.status-disabled]="item.status === 'disabled'">
+          {{ statusText(item.status) }}
+        </span>
+      </ng-template>
+      <ng-template st-row="timeRender" let-item>
+        {{ formatTime(item.updateTime || item.createTime) }}
+      </ng-template>
+      <ng-template st-row="actionsRender" let-item>
+        <div class="action-col">
+          <button nz-button nzType="link" type="button" (click)="openDetail(item)">详情</button>
+          <button
+            nz-button
+            nzType="link"
+            type="button"
+            (click)="openUpgrade(item)"
+            [disabled]="item.status === 'disabled'"
+          >
+            升级
+          </button>
+          <button nz-button nzType="link" type="button" (click)="openEdit(item)">编辑</button>
+          <button nz-button nzType="link" nzDanger type="button" (click)="remove(item)">
+            删除
+          </button>
+        </div>
+      </ng-template>
+    </st>
+  </nz-card>
+</section>
+
+<nz-modal
+  [(nzVisible)]="editorVisible"
+  [nzTitle]="editorTitle"
+  [nzFooter]="editorFooter"
+  [nzWidth]="820"
+  (nzOnCancel)="closeEditor()"
+>
+  <ng-container *nzModalContent>
+    <form [formGroup]="form" class="package-form" (ngSubmit)="save()">
+      <se-container col="2" labelWidth="110">
+        <se label="版本" required error="请输入版本">
+          <input nz-input formControlName="version" placeholder="例如 v0.2.0" />
+        </se>
+        <se label="状态">
+          <nz-select formControlName="status">
+            <nz-option nzValue="enabled" nzLabel="启用" />
+            <nz-option nzValue="disabled" nzLabel="禁用" />
+          </nz-select>
+        </se>
+        <se label="OS">
+          <input nz-input formControlName="os" placeholder="留空表示不限" />
+        </se>
+        <se label="Arch">
+          <input nz-input formControlName="arch" placeholder="留空表示不限" />
+        </se>
+        <se label="下载地址" col="1" required error="请输入下载地址">
+          <input nz-input formControlName="downloadUrl" />
+        </se>
+        <se label="SHA256" col="1" required error="请输入 64 位 SHA256">
+          <input nz-input formControlName="sha256" class="mono" />
+        </se>
+        <se label="签名" col="1">
+          <textarea nz-input rows="3" formControlName="signature" class="mono"></textarea>
+        </se>
+        <se label="发布说明" col="1">
+          <textarea nz-input rows="4" formControlName="releaseNotes"></textarea>
+        </se>
+      </se-container>
+    </form>
+  </ng-container>
+  <ng-template #editorFooter>
+    <button nz-button type="button" (click)="closeEditor()">取消</button>
+    <button nz-button nzType="primary" type="button" [nzLoading]="saving" (click)="save()">
+      保存
+    </button>
+  </ng-template>
+</nz-modal>
+
+<nz-modal
+  [(nzVisible)]="upgradeVisible"
+  [nzTitle]="'升级 Agent · ' + (activePackage?.version || '')"
+  [nzFooter]="upgradeFooter"
+  [nzWidth]="720"
+  (nzOnCancel)="closeUpgrade()"
+>
+  <ng-container *nzModalContent>
+    <form [formGroup]="upgradeForm" class="package-form" (ngSubmit)="submitUpgrade()">
+      <se-container col="2" labelWidth="120">
+        <se label="Agent" required error="请选择 Agent">
+          <nz-select
+            formControlName="agentGuid"
+            [nzLoading]="agentLoading"
+            nzPlaceHolder="请选择 Agent"
+          >
+            @for (item of agents; track item.guid) {
+              <nz-option
+                [nzValue]="item.guid"
+                [nzLabel]="
+                  (item.name || item.guid) + ' · ' + (item.os || '-') + '/' + (item.arch || '-')
+                "
+              />
+            }
+          </nz-select>
+        </se>
+        <se label="强制升级">
+          <nz-switch formControlName="force" />
+        </se>
+        <se label="重启延迟秒数">
+          <nz-input-number
+            formControlName="restartDelaySeconds"
+            [nzMin]="1"
+            [nzMax]="3600"
+            [nzStep]="1"
+          />
+        </se>
+        <se label="审批 GUID">
+          <input nz-input formControlName="approvalGuid" placeholder="可选，需审批时填写" />
+        </se>
+        <se label="操作人">
+          <input nz-input formControlName="operator" placeholder="可选" />
+        </se>
+      </se-container>
+    </form>
+  </ng-container>
+  <ng-template #upgradeFooter>
+    <button nz-button type="button" (click)="closeUpgrade()">取消</button>
+    <button
+      nz-button
+      nzType="primary"
+      type="button"
+      [nzLoading]="upgradeSaving"
+      (click)="submitUpgrade()"
+    >
+      创建升级任务
+    </button>
+  </ng-template>
+</nz-modal>
+
+<nz-modal
+  [(nzVisible)]="detailVisible"
+  nzTitle="升级包详情"
+  [nzFooter]="null"
+  (nzOnCancel)="closeDetail()"
+>
+  <ng-container *nzModalContent>
+    @if (detail; as item) {
+      <sv-container col="1" labelWidth="120">
+        <sv label="版本">{{ item.version }}</sv>
+        <sv label="平台">{{ item.os || '*' }}/{{ item.arch || '*' }}</sv>
+        <sv label="下载地址"
+          ><span class="mono">{{ item.downloadUrl }}</span></sv
+        >
+        <sv label="SHA256"
+          ><span class="mono">{{ item.sha256 }}</span></sv
+        >
+        <sv label="状态">{{ statusText(item.status) }}</sv>
+        <sv label="发布说明">{{ item.releaseNotes || '-' }}</sv>
+      </sv-container>
+    }
+  </ng-container>
+</nz-modal>

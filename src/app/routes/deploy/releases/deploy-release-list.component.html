@@ -1,0 +1,158 @@
+<section class="release-page">
+  <div class="page-heading">
+    <title-label title="发布记录" description="查看 Compose 发布、回滚和任务执行结果。" />
+    <div class="page-actions">
+      <button nz-button type="button" (click)="getData()">
+        <i nz-icon nzType="reload"></i>
+        刷新
+      </button>
+    </div>
+  </div>
+
+  <nz-card class="release-card" [nzBordered]="false">
+    <form class="filter-form">
+      <se-container [col]="4" labelWidth="88" size="compact">
+        <se label="关键字">
+          <input
+            nz-input
+            name="keyword"
+            [(ngModel)]="q.keyword"
+            placeholder="搜索项目名或错误信息"
+            (keydown.enter)="search()"
+          />
+        </se>
+        <se label="主机">
+          <nz-select
+            name="hostGuid"
+            [(ngModel)]="q.hostGuid"
+            [nzLoading]="hostLoading"
+            nzPlaceHolder="全部主机"
+          >
+            <nz-option nzValue="" nzLabel="全部主机" />
+            @for (item of hosts; track item.guid) {
+              <nz-option
+                [nzValue]="item.guid"
+                [nzLabel]="item.name + ' · ' + (item.address || item.guid)"
+              />
+            }
+          </nz-select>
+        </se>
+        <se label="动作">
+          <nz-select name="action" [(ngModel)]="q.action">
+            @for (item of actionOptions; track item.value) {
+              <nz-option [nzValue]="item.value" [nzLabel]="item.label" />
+            }
+          </nz-select>
+        </se>
+        <se label="状态">
+          <nz-select name="status" [(ngModel)]="q.status">
+            @for (item of statusOptions; track item.value) {
+              <nz-option [nzValue]="item.value" [nzLabel]="item.label" />
+            }
+          </nz-select>
+        </se>
+        <se label="操作">
+          <button nz-button nzType="primary" type="button" (click)="search()">查询</button>
+          <button nz-button type="button" (click)="resetQuery()">重置</button>
+        </se>
+      </se-container>
+    </form>
+  </nz-card>
+
+  <nz-card class="release-card" [nzBordered]="false">
+    <st
+      [data]="data"
+      [columns]="columns"
+      [loading]="loading"
+      [pi]="q.page"
+      [ps]="q.size"
+      [total]="total"
+      [page]="{ front: false, showSize: true, pageSizes: [10, 20, 50], showQuickJumper: true }"
+      (change)="tableChange($event)"
+    >
+      <ng-template st-row="projectRender" let-item>
+        <div class="row-title">{{ item.projectName }}</div>
+        <div class="row-sub mono">
+          {{ shortGuid(item.configGuid) }} / {{ shortGuid(item.versionGuid) }}
+        </div>
+      </ng-template>
+      <ng-template st-row="actionRender" let-item>
+        <span class="action-chip">{{ actionText(item.action) }}</span>
+      </ng-template>
+      <ng-template st-row="statusRender" let-item>
+        <span [class]="'status-chip ' + statusClass(item.status)">
+          {{ statusText(item.status) }}
+        </span>
+      </ng-template>
+      <ng-template st-row="hostRender" let-item>
+        <span class="mono">{{ shortGuid(item.hostGuid) }}</span>
+      </ng-template>
+      <ng-template st-row="taskRender" let-item>
+        <button nz-button nzType="link" type="button" (click)="viewTask(item.taskGuid)">
+          {{ shortGuid(item.taskGuid) }}
+        </button>
+      </ng-template>
+      <ng-template st-row="startedRender" let-item>
+        {{ formatTime(item.startedAt) }}
+      </ng-template>
+      <ng-template st-row="finishedRender" let-item>
+        {{ formatTime(item.finishedAt) }}
+      </ng-template>
+      <ng-template st-row="errorRender" let-item>
+        <span class="muted">{{ item.errorMessage || '-' }}</span>
+      </ng-template>
+      <ng-template st-row="actionsRender" let-item>
+        <button nz-button nzType="link" type="button" (click)="openDetail(item)">详情</button>
+      </ng-template>
+    </st>
+  </nz-card>
+</section>
+
+<nz-modal
+  [(nzVisible)]="detailVisible"
+  nzTitle="发布详情"
+  [nzFooter]="null"
+  [nzWidth]="860"
+  (nzOnCancel)="closeDetail()"
+>
+  <ng-container *nzModalContent>
+    @if (detailRelease; as item) {
+      <nz-spin [nzSpinning]="detailLoading">
+        <sv-container col="2" labelWidth="110">
+          <sv label="发布 GUID"
+            ><span class="mono">{{ item.guid }}</span></sv
+          >
+          <sv label="状态">
+            <span [class]="'status-chip ' + statusClass(item.status)">
+              {{ statusText(item.status) }}
+            </span>
+          </sv>
+          <sv label="项目名">{{ item.projectName }}</sv>
+          <sv label="动作">{{ actionText(item.action) }}</sv>
+          <sv label="配置 GUID"
+            ><span class="mono">{{ item.configGuid }}</span></sv
+          >
+          <sv label="版本 GUID"
+            ><span class="mono">{{ item.versionGuid }}</span></sv
+          >
+          <sv label="主机 GUID"
+            ><span class="mono">{{ item.hostGuid }}</span></sv
+          >
+          <sv label="Agent GUID"
+            ><span class="mono">{{ item.agentGuid || '-' }}</span></sv
+          >
+          <sv label="任务 GUID">
+            <button nz-button nzType="link" type="button" (click)="viewTask(item.taskGuid)">
+              {{ item.taskGuid }}
+            </button>
+          </sv>
+          <sv label="开始时间">{{ formatTime(item.startedAt) }}</sv>
+          <sv label="结束时间">{{ formatTime(item.finishedAt) }}</sv>
+          <sv label="错误信息" col="1">{{ item.errorMessage || '-' }}</sv>
+        </sv-container>
+        <div class="result-heading">执行结果</div>
+        <pre class="code-block">{{ jsonText(item.result) }}</pre>
+      </nz-spin>
+    }
+  </ng-container>
+</nz-modal>
