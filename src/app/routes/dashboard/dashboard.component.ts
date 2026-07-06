@@ -10,8 +10,8 @@ import { ServerDiskInfo, SystemMonitorInfo } from '@shared/types/docker-gateway'
 import { catchError, finalize, forkJoin, of } from 'rxjs';
 import { PanelComponent } from 'src/app/shared/components/panel/panel.component';
 
-import { AgentsService } from '../agents/agents.service';
-import { HostsService } from '../hosts/hosts.service';
+import { AgentsService } from '../resources/agents/agents.service';
+import { HostsService } from '../resources/hosts/hosts.service';
 import { SystemMonitorService } from '../system/system-monitor.service';
 
 type DashboardTone = 'success' | 'idle' | 'warning';
@@ -67,19 +67,19 @@ export class DashboardComponent implements OnInit {
       title: '主机管理',
       desc: '维护远程 Docker 主机和 Agent 注册入口',
       icon: 'unordered-list',
-      link: '/hosts/list',
+      link: '/resources/hosts/list',
     },
     {
       title: 'Agent 管理',
       desc: '查看 Agent 连接、心跳和升级包入口',
       icon: 'api',
-      link: '/agents/list',
+      link: '/resources/agents/list',
     },
     {
       title: '容器管理',
       desc: '后续接入容器同步、启动、停止和重启',
       icon: 'container',
-      link: '/docker/containers',
+      link: '/ops/docker/containers',
     },
     {
       title: '部署配置',
@@ -101,7 +101,7 @@ export class DashboardComponent implements OnInit {
         trend: `${this.onlineHostTotal} 在线`,
         trendType: this.onlineHostTotal > 0 ? 'up' : 'neutral',
         icon: 'cluster',
-        link: '/hosts/list',
+        link: '/resources/hosts/list',
       },
       {
         title: 'Agent 总数',
@@ -109,7 +109,7 @@ export class DashboardComponent implements OnInit {
         trend: `${this.pendingAgentTotal} 待注册`,
         trendType: this.pendingAgentTotal > 0 ? 'down' : 'neutral',
         icon: 'api',
-        link: '/agents/list',
+        link: '/resources/agents/list',
       },
       {
         title: 'Docker 资源',
@@ -117,7 +117,7 @@ export class DashboardComponent implements OnInit {
         trend: '待 M3 联调',
         trendType: 'neutral',
         icon: 'container',
-        link: '/docker/containers',
+        link: '/ops/docker/containers',
       },
       {
         title: '部署发布',
@@ -137,28 +137,28 @@ export class DashboardComponent implements OnInit {
         flow: 'Host 列表、创建、编辑、删除、详情和 Agent Token 生成已接入真实接口',
         status: '完成',
         tone: 'success',
-        link: '/hosts/list',
+        link: '/resources/hosts/list',
       },
       {
         name: 'Agent 管理',
         flow: 'Agent 列表、筛选和详情已接入真实接口，注册和心跳由 Agent 侧完成',
         status: '完成',
         tone: 'success',
-        link: '/agents/list',
+        link: '/resources/agents/list',
       },
       {
         name: '系统组件',
         flow: 'M2 主机和 Agent 列表使用 ST，筛选和编辑表单使用 SE',
         status: '完成',
         tone: 'success',
-        link: '/hosts/list',
+        link: '/resources/hosts/list',
       },
       {
         name: 'Docker 操作',
         flow: '容器、镜像、任务、日志和部署发布留到后续里程碑继续接真实接口',
         status: '下一步',
         tone: 'idle',
-        link: '/docker/containers',
+        link: '/ops/docker/containers',
       },
     ];
   }

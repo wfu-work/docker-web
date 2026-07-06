@@ -17,7 +17,7 @@ import {
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { finalize } from 'rxjs';
 
-import { HostsService } from '../../hosts/hosts.service';
+import { HostsService } from '../../resources/hosts/hosts.service';
 import { DeployService } from '../deploy.service';
 
 @Component({
@@ -165,7 +165,7 @@ export class DeployReleaseListComponent implements OnInit {
 
   protected viewTask(taskGuid?: string): void {
     if (!taskGuid) return;
-    this.router.navigate(['/tasks/list'], { queryParams: { keyword: taskGuid } });
+    this.router.navigate(['/ops/tasks/list'], { queryParams: { keyword: taskGuid } });
   }
 
   protected statusText(status?: string): string {

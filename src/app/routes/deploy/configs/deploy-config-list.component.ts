@@ -20,7 +20,7 @@ import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalService } from 'ng-zorro-antd/modal';
 import { finalize } from 'rxjs';
 
-import { HostsService } from '../../hosts/hosts.service';
+import { HostsService } from '../../resources/hosts/hosts.service';
 import { DeployService } from '../deploy.service';
 
 type DeployActionMode = 'validate' | 'deploy' | 'rollback';
@@ -529,7 +529,7 @@ export class DeployConfigListComponent implements OnInit {
       nzOkText: '查看任务',
       nzCancelText: '留在当前页',
       nzOnOk: () =>
-        this.router.navigate(['/tasks/list'], {
+        this.router.navigate(['/ops/tasks/list'], {
           queryParams: { keyword: taskGuid },
         }),
     });

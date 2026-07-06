@@ -17,7 +17,7 @@ export default {
     'selector-type-no-unknown': [
       true,
       {
-        ignoreTypes: ['/^g2-/', '/^nz-/', '/^app-/', 'st'],
+        ignoreTypes: ['/^g2-/', '/^nz-/', '/^app-/', 'basic-menus', 'global-footer', 'st'],
       },
     ],
     'selector-class-pattern':

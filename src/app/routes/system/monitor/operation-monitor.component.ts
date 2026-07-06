@@ -16,8 +16,8 @@ import {
 } from '@shared/types/docker-gateway';
 import { catchError, finalize, forkJoin, of } from 'rxjs';
 
-import { AgentsService } from '../../agents/agents.service';
-import { HostsService } from '../../hosts/hosts.service';
+import { AgentsService } from '../../resources/agents/agents.service';
+import { HostsService } from '../../resources/hosts/hosts.service';
 import { SystemMonitorService } from '../system-monitor.service';
 
 interface MonitorMetric {
@@ -70,12 +70,12 @@ export class OperationMonitorComponent implements OnInit, OnDestroy {
     {
       title: '任务中心',
       desc: '查看远程操作任务状态和事件流',
-      link: '/tasks/list',
+      link: '/ops/tasks/list',
     },
     {
       title: '日志中心',
       desc: '查看容器最近日志和实时日志流',
-      link: '/logs/containers',
+      link: '/ops/logs/containers',
     },
   ];
 
@@ -140,35 +140,35 @@ export class OperationMonitorComponent implements OnInit, OnDestroy {
         value: this.hostTotal,
         hint: '已纳管的 Docker 主机',
         tone: this.hostTotal > 0 ? 'primary' : 'idle',
-        link: '/hosts/list',
+        link: '/resources/hosts/list',
       },
       {
         label: '在线主机',
         value: this.onlineHostTotal,
         hint: '最近有 Agent 心跳',
         tone: this.onlineHostTotal > 0 ? 'success' : 'idle',
-        link: '/hosts/list',
+        link: '/resources/hosts/list',
       },
       {
         label: '离线主机',
         value: this.offlineHostTotal,
         hint: '超过 10 分钟未上报心跳',
         tone: this.offlineHostTotal > 0 ? 'warning' : 'success',
-        link: '/hosts/list',
+        link: '/resources/hosts/list',
       },
       {
         label: 'Agent 总数',
         value: this.agentTotal,
         hint: `${this.pendingAgentTotal} 个待注册`,
         tone: this.agentTotal > 0 ? 'primary' : 'idle',
-        link: '/agents/list',
+        link: '/resources/agents/list',
       },
       {
         label: '监控入口',
         value: 2,
         hint: '主机指标和容器指标入口已接入',
         tone: 'primary',
-        link: '/monitor/overview',
+        link: '/ops/monitor/overview',
       },
     ];
   }

@@ -175,11 +175,11 @@
     <nz-card class="monitor-card" [nzBordered]="false">
       <div class="card-heading">
         <h2>最近主机</h2>
-        <a nz-button nzType="link" routerLink="/hosts/list">主机管理</a>
+        <a nz-button nzType="link" routerLink="/resources/hosts/list">主机管理</a>
       </div>
       <div class="issue-list">
         @for (item of recentHosts; track item.guid) {
-          <a class="issue-row" routerLink="/hosts/list">
+          <a class="issue-row" routerLink="/resources/hosts/list">
             <strong>{{ item.name }}</strong>
             <span
               >{{ item.address || item.guid }} · 最后心跳
